@@ -62,6 +62,7 @@ export function UpNextList({
             <button
               type="button"
               onClick={() => onOpen(item.id)}
+              data-guide="assignment-card"
               aria-label={homeLanguage.openAssignment(lang, item.title)}
               className="flex w-full items-center gap-2 rounded-[16px] border-2 border-b-4 border-[#E3E8F0] bg-white px-2 py-[7px] text-left [-webkit-tap-highlight-color:transparent] active:translate-y-px active:border-b-2"
             >

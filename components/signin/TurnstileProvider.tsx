@@ -13,6 +13,7 @@ import { subjectDataLanguage as t } from "../../data/languages";
 import type { ErrorMessages } from "../../interfaces";
 import { useGetLanguage } from "../../react-query/language";
 import type { SignInCancelled } from "../../utils/signInError";
+import { isDemoMode } from "../../demo/mode";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -146,7 +147,9 @@ export function TurnstileProvider({ children }: { children: React.ReactNode }) {
     return () => setUsers((n) => n - 1);
   }, []);
 
-  const mounted = users > 0 && Boolean(SITE_KEY);
+  // Never in the demo: its sign-in is answered in the browser, and loading
+  // the widget would call Cloudflare.
+  const mounted = users > 0 && Boolean(SITE_KEY) && !isDemoMode();
 
   // Unmounting the widget drops its token. Anyone still waiting is left
   // unsettled rather than rejected: the screen that asked has gone, and a
@@ -164,7 +167,7 @@ export function TurnstileProvider({ children }: { children: React.ReactNode }) {
   const getToken = useCallback((): Promise<string | undefined> => {
     // Without a site key (local dev) send no token; the server skips the
     // check outside production.
-    if (!SITE_KEY) return Promise.resolve(undefined);
+    if (!SITE_KEY || isDemoMode()) return Promise.resolve(undefined);
     const ready = token.current;
     if (ready) {
       token.current = null;

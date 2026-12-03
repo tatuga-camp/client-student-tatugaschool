@@ -13,6 +13,7 @@ import {
 } from "../interfaces";
 import { getAccessToken } from "../utils/cookie";
 import createAxiosInstance from "./apiService";
+import { demoRequestState } from "../demo/adapter";
 
 const axiosInstance = createAxiosInstance();
 
@@ -107,6 +108,8 @@ export async function UpdateWorkService(
 export function sendWorkKeepalive(
   input: RequestUpdateWorkService,
 ): Promise<boolean> {
+  // A raw fetch: never sent from the demo (nor from a page leaving it).
+  if (demoRequestState()) return Promise.resolve(false);
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL ?? "";
   const { access_token } = getAccessToken();
   if (!serverUrl || !access_token) return Promise.resolve(false);

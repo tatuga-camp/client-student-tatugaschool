@@ -80,6 +80,7 @@ export default function ClassworkTab({ subjectId, active }: TabPaneProps) {
             icon={<LuFileText aria-hidden />}
             label={subjectHomeLanguage.tabAssignments(lang)}
             badge={todo > 0 ? String(todo) : null}
+            guide="classwork-assignments"
           />
           <SwitchButton
             on={view === "announcements"}
@@ -87,6 +88,7 @@ export default function ClassworkTab({ subjectId, active }: TabPaneProps) {
             icon={<LuMegaphone aria-hidden />}
             label={subjectHomeLanguage.tabAnnouncements(lang)}
             badge={announcementCount > 0 ? String(announcementCount) : null}
+            guide="classwork-announcements"
           />
         </div>
         <div className="h-2" />
@@ -115,16 +117,20 @@ function SwitchButton({
   icon,
   label,
   badge,
+  guide,
 }: {
   on: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
   badge: string | null;
+  /** The how-to demo's `data-guide` name. */
+  guide: string;
 }) {
   return (
     <button
       type="button"
+      data-guide={guide}
       aria-pressed={on}
       onClick={onClick}
       className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[11px] px-2 text-sm font-bold ${

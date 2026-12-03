@@ -136,6 +136,7 @@ function AssignmentText({
           <button
             type="submit"
             disabled={pending}
+            data-guide="note-save"
             className="chunky-btn hidden shrink-0 disabled:opacity-60 group-data-[keyboard]/sheet:inline-flex"
           >
             {saveLabel}
@@ -163,6 +164,7 @@ function AssignmentText({
         <button
           type="submit"
           disabled={pending}
+          data-guide="note-save"
           className="chunky-btn w-full shrink-0 disabled:opacity-60 group-data-[keyboard]/sheet:hidden"
         >
           {saveLabel}

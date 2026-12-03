@@ -230,6 +230,7 @@ export default function TurnedInCelebration({
         <button
           ref={next ? undefined : primaryRef}
           type="button"
+          data-guide="turned-in-back"
           onClick={onBack}
           className="h-11 w-full rounded-[14px] text-[13px] font-bold text-primary-color"
         >

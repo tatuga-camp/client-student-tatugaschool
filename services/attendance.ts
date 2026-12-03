@@ -8,6 +8,7 @@ import {
   Subject,
 } from "../interfaces";
 import createAxiosInstance from "./apiService";
+import { demoAxiosConfig } from "../demo/adapter";
 
 const axiosInstance = createAxiosInstance();
 
@@ -59,6 +60,8 @@ export async function UpdateAttendanceService(
       headers: {
         "Content-Type": "application/json",
       },
+      // Bypasses the shared instance, so it needs its own demo guard.
+      ...demoAxiosConfig(),
     });
 
     return response.data;
@@ -89,6 +92,8 @@ export async function GetAttendanceByQRCodeService(
       headers: {
         "Content-Type": "application/json",
       },
+      // Bypasses the shared instance, so it needs its own demo guard.
+      ...demoAxiosConfig(),
     });
 
     return response.data;

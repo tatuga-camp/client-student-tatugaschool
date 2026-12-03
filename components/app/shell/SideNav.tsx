@@ -87,6 +87,7 @@ export default function SideNav({ tab, student, language, onSelect }: Props) {
             key={key}
             type="button"
             aria-current={active ? "page" : undefined}
+            data-guide={`tab-${key}`}
             onClick={() => onSelect(key)}
             className={`flex flex-col items-center gap-1 rounded-[13px] border-2 px-1 py-2 text-[10px] font-bold transition-colors wide:flex-row wide:gap-3 wide:px-3 wide:text-[14px] ${
               active

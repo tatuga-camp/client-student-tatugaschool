@@ -1,4 +1,5 @@
 import axios from "axios";
+import { demoAxiosConfig } from "../demo/adapter";
 
 export type RequestCreateIssueReportService = {
   errorName: string;
@@ -29,7 +30,8 @@ export async function CreateIssueReportService(
     const response = await axios.post(
       `${process.env.NEXT_PUBLIC_SERVER_URL}/v1/issues/reports`,
       input,
-      { timeout: 15000 },
+      // Bypasses the shared instance, so it needs its own demo guard.
+      { timeout: 15000, ...demoAxiosConfig() },
     );
     return response.data;
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { destroyCookie } from "nookies";
 import { useCallback } from "react";
+import { demoLogout } from "../demo/leave";
 
 /**
  * Signs the student out: clears the query cache and both cookies, then hard
@@ -10,6 +11,9 @@ import { useCallback } from "react";
 export function useLogout(): () => Promise<void> {
   const queryClient = useQueryClient();
   return useCallback(async () => {
+    // In the demo there is no session, and a real student's cookies stay
+    // exactly as they are (demo/leave.ts).
+    if (demoLogout()) return;
     // 1. Stop in-flight/triggered requests so the axios refresh interceptor
     //    can't refresh and re-set the student_access_token cookie.
     queryClient.cancelQueries();

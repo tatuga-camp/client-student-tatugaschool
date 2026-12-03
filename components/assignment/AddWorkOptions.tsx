@@ -58,6 +58,7 @@ export default function AddWorkOptions({
           key={o.key}
           type="button"
           disabled={disabled}
+          data-guide={`add-work-${o.key}`}
           onClick={o.onClick}
           className="chunky flex min-h-[72px] flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[11px] font-bold leading-tight text-icon-color active:translate-y-0.5 disabled:opacity-50"
           style={{ borderRadius: 14 }}

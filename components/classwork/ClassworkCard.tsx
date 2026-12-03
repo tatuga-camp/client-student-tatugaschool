@@ -98,6 +98,7 @@ export default function ClassworkCard({
       <button
         type="button"
         disabled={locked}
+        data-guide="assignment-card"
         onClick={() => onSelect(classwork)}
         className={`flex w-full items-center gap-3 rounded-2xl border-2 border-b-4 border-[#E3E8F0] p-3 text-left font-Anuphan ${
           locked ? "cursor-not-allowed bg-[#F2F4F8] opacity-70" : "bg-white"

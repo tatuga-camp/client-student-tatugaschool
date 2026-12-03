@@ -1,5 +1,6 @@
 import { UploadHttpError, uploadFileToSignURL } from "../utils/uploadWithRetry";
 import createAxiosInstance from "./apiService";
+import { rejectInDemo } from "../demo/adapter";
 
 const axiosInstance = createAxiosInstance();
 
@@ -44,6 +45,8 @@ export async function UploadSignURLService(
 ): Promise<{
   message: "success" | "error";
 }> {
+  // A raw fetch to storage: "Not available in the demo".
+  await rejectInDemo();
   const response = await fetch(input.signURL, {
     method: "PUT",
     headers: {

@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import React from "react";
 import { onPopSettled, popInfo } from "../components/app/shell/useShellRoute";
+import { isDemoMode } from "../demo/mode";
 import { isSamePath } from "../utils";
 import { setLeaveInterceptor, setPopInterceptor } from "../utils/leaveGuard";
 import { decidePop, popOutcome, settleRestore } from "../utils/popGuard";
@@ -188,7 +189,9 @@ function useConfirmSubmissionGuard({
   }, [router]);
 
   React.useEffect(() => {
-    if (!enabled) return;
+    // The how-to demo keeps unsent work in the browser, and its own ways out
+    // (Start over, Exit) must not be stopped half-way by the browser's prompt.
+    if (!enabled || isDemoMode()) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";

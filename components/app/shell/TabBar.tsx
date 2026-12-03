@@ -44,6 +44,7 @@ function SideTab({
       type="button"
       aria-label={label}
       aria-current={active ? "page" : undefined}
+      data-guide={`tab-${item.key}`}
       onClick={() => onSelect(item.key)}
       className={`flex w-[60px] flex-col items-center gap-0.5 text-[11px] font-bold [-webkit-tap-highlight-color:transparent] ${
         active ? "text-primary-color" : "text-[#9AA3B8]"
@@ -87,6 +88,7 @@ export default function TabBar({ tab, student, language, onSelect }: Props) {
         type="button"
         aria-label={homeLabel}
         aria-current={onHome ? "page" : undefined}
+        data-guide="tab-home"
         onClick={() => onSelect("home")}
         className="relative -mt-6 h-[60px] w-[60px] shrink-0 overflow-hidden rounded-full border-4 bg-[#E8F1FD] transition-[border-color,box-shadow] [-webkit-tap-highlight-color:transparent]"
         style={

@@ -329,6 +329,7 @@ export default function YourWorkSheet({
       type="button"
       disabled={busy}
       aria-busy={saving}
+      data-guide="mark-done"
       onClick={markDone}
       className={`chunky-btn w-full whitespace-nowrap ${saving ? "" : "disabled:opacity-60"} ${className}`}
     >
@@ -365,6 +366,7 @@ export default function YourWorkSheet({
           <button
             type="button"
             onClick={() => setExpanded(true)}
+            data-guide="add-work"
             className="chunky-btn chunky-btn-secondary min-w-0 flex-1 gap-1 whitespace-nowrap px-2 text-[13px]"
           >
             <LuPlus aria-hidden />

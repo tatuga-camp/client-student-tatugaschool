@@ -62,7 +62,7 @@ export default function ReviewedCard({
       : t.reviewedTitle(lang);
 
   return (
-    <section>
+    <section data-guide="reviewed-card">
       <div
         className={`relative flex gap-3 overflow-hidden rounded-[20px] p-3 text-white ${
           score === null ? "flex-col items-start" : "items-center"

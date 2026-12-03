@@ -1,6 +1,7 @@
 import axios from "axios";
 import { WordCloudPublic } from "../interfaces";
 import createAxiosInstance from "./apiService";
+import { demoAxiosConfig } from "../demo/adapter";
 
 const authedInstance = createAxiosInstance();
 
@@ -12,6 +13,8 @@ export async function GetWordCloudPublicService(input: {
       method: "GET",
       url: `${process.env.NEXT_PUBLIC_SERVER_URL}/v1/word-clouds/${input.wordCloudId}/public`,
       headers: { "Content-Type": "application/json" },
+      // Bypasses the shared instance, so it needs its own demo guard.
+      ...demoAxiosConfig(),
     });
     return response.data;
   } catch (error: any) {
@@ -31,6 +34,8 @@ export async function SubmitWordCloudPublicService(input: {
       url: `${process.env.NEXT_PUBLIC_SERVER_URL}/v1/word-clouds/${input.wordCloudId}/answer/public`,
       data: { text: input.text, browserToken: input.browserToken },
       headers: { "Content-Type": "application/json" },
+      // Bypasses the shared instance, so it needs its own demo guard.
+      ...demoAxiosConfig(),
     });
     return response.data;
   } catch (error: any) {

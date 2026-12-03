@@ -6,6 +6,8 @@
  * are NOT retried because they will fail the same way every time.
  */
 
+import { rejectInDemo } from "../demo/adapter";
+
 export class UploadHttpError extends Error {
   constructor(
     public status: number,
@@ -84,6 +86,8 @@ function attemptUpload(
 export async function uploadFileToSignURL(
   input: UploadFileToSignURLInput,
 ): Promise<{ message: "success" }> {
+  // Storage is the network: "Not available in the demo".
+  await rejectInDemo();
   const maxAttempts = input.maxAttempts ?? 3;
   const delay = input.delay ?? defaultDelay;
 

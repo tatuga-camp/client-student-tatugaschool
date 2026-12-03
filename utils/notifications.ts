@@ -1,3 +1,5 @@
+import { isDemoMode } from "../demo/mode";
+
 export function isIosSafariWithoutPwa(): boolean {
   if (typeof window === "undefined") return false;
   const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
@@ -17,6 +19,8 @@ export type PushStatus =
 /** Where web push stands here; iOS needs the home-screen app first. */
 export function getPushStatus(): PushStatus {
   if (typeof window === "undefined") return "unsupported";
+  // Push is switched off in the demo: nothing asks, nothing subscribes.
+  if (isDemoMode()) return "unsupported";
   if (isIosSafariWithoutPwa()) return "ios-install";
   if (typeof Notification === "undefined") return "unsupported";
   return Notification.permission as PushStatus;
@@ -37,6 +41,8 @@ export function autoPushPrompt(input: {
 }
 
 export async function registerServiceWorker() {
+  // The demo registers no service worker.
+  if (isDemoMode()) return null;
   if ("serviceWorker" in navigator) {
     return await navigator.serviceWorker.register("/sw.js");
   }
@@ -55,6 +61,8 @@ export async function subscribePush(): Promise<void> {
 }
 
 export async function subscribeUserToPush() {
+  // The demo subscribes nobody to push.
+  if (isDemoMode()) return null;
   try {
     const registration = await navigator.serviceWorker.ready;
 

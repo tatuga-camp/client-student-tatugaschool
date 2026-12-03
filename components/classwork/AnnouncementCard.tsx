@@ -44,6 +44,7 @@ export default function AnnouncementCard({
   return (
     <li
       id={`announcement-${announcement.id}`}
+      data-guide="announcement-or-me"
       className="list-none rounded-2xl border-2 border-b-4 border-[#E3E8F0] bg-white p-4 font-Anuphan"
       style={{
         outline: flash ? "2px solid #2C7CD1" : "2px solid transparent",

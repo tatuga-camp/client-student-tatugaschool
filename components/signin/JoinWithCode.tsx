@@ -66,6 +66,7 @@ export function JoinWithCode() {
 
   return (
     <form
+      data-guide="join-form"
       onSubmit={(e) => {
         e.preventDefault();
         join();
@@ -108,6 +109,7 @@ export function JoinWithCode() {
       </div>
       <button
         type="submit"
+        data-guide="join-submit"
         disabled={code.length < 6 || busy}
         className="chunky-btn mt-2 w-full disabled:opacity-50"
       >
