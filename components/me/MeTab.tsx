@@ -237,7 +237,7 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
       />
       <div className={`${TAB_BODY_CLASS} px-3 pb-10 pt-6 ${DESK_COL}`}>
         <div className="flex flex-col gap-3">
-          <div className="text-center">
+          <div className="text-center" data-guide="announcement-or-me">
             <h2 className="text-base font-bold text-[#383767]">
               {currentStudent.title} {currentStudent.firstName}{" "}
               {currentStudent.lastName}

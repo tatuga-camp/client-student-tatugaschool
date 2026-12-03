@@ -46,7 +46,7 @@ export default function TitleCard({ assignment, lang, now }: Props) {
     : "";
 
   return (
-    <section className="chunky p-3">
+    <section className="chunky p-3" data-guide="assignment-title">
       <div className="flex items-center gap-2">
         <span
           className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] text-[15px] ${tone.tile}`}

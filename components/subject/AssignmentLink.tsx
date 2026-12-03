@@ -58,6 +58,7 @@ function AssignmentLink({ studentOnAssignmentId, onClose }: Props) {
       <button
         type="submit"
         disabled={createFile.isPending}
+        data-guide="link-add"
         className="chunky-btn w-full disabled:opacity-60"
       >
         {createFile.isPending ? (

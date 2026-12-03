@@ -4,6 +4,8 @@ const EXCLUDED_PREFIXES = [
   "/word-cloud/results",
   "/progress/",
   "/subject/[subjectId]/quiz/",
+  // The demo's entry page draws its own layout (a phone frame and a panel).
+  "/demo/",
 ];
 
 export function isFrameExcluded(pathname: string): boolean {

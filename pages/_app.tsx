@@ -23,6 +23,11 @@ import {
   isRateLimitError,
 } from "../utils/rateLimit";
 import { isSubjectArchivedError } from "../utils/subjectArchived";
+import { getDemoTopic } from "../demo/mode";
+import { installDemoStorageShim } from "../demo/storageShim";
+import { installSwalDemoGuard } from "../demo/swalGuard";
+import DemoGuide from "../components/demo/DemoGuide";
+import { useDemoTab } from "../components/demo/useDemoTab";
 
 // Before React commits anything: keep browser translation from crashing
 // the app with NotFoundError on removeChild / insertBefore.
@@ -31,6 +36,14 @@ if (typeof window !== "undefined") {
   installPrimeOverlayOffset();
   // Pages' own error alerts would stack on the rate-limit popup.
   installSwalRateLimitGuard(Swal);
+  // In the demo, "Not available in the demo" errors show as a localized
+  // notice. Outside demo mode the guard passes every alert through.
+  installSwalDemoGuard(Swal);
+  // A demo tab loaded again (reload, Back, the app inside the demo's phone
+  // frame) in a browser that blocks site data: the real screens read storage
+  // directly and would crash, so they get an in-memory stand-in. Nothing is
+  // swapped outside the demo or when storage works.
+  if (getDemoTopic()) installDemoStorageShim();
 }
 
 const prompt = Prompt({
@@ -44,6 +57,9 @@ type PageWithLayout = NextPage & {
 
 function MyApp({ Component, pageProps }: AppProps) {
   const getLayout = (Component as PageWithLayout).getLayout;
+  // Keeps this tab and the demo flag in step (the how-to demo, /demo/<topic>).
+  // Does nothing in a tab that is not in demo mode and shows no demo page.
+  useDemoTab();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -272,6 +288,8 @@ function MyApp({ Component, pageProps }: AppProps) {
             </TurnstileProvider>
             <RateLimitNotice />
           </PhoneFrame>
+          {/* Renders nothing unless this tab is in demo mode. */}
+          <DemoGuide />
         </div>
       </PrimeReactProvider>
     </QueryClientProvider>

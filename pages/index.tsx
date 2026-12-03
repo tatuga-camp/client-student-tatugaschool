@@ -1,6 +1,7 @@
 import { GetServerSideProps } from "next";
 import Head from "next/head";
 import { useRouter } from "next/router";
+import { useEffect, useState } from "react";
 import { PickNameScreen } from "../components/signin/PickNameScreen";
 import { SubjectLoadError } from "../components/signin/SubjectLoadError";
 import { SubjectArchivedJoin } from "../components/signin/SubjectArchivedJoin";
@@ -16,15 +17,40 @@ import {
   errorPropsFromLookup,
   SubjectLookupErrorProps,
 } from "../utils/subjectLookupError";
+import { DEMO_CLASS_CODE, isDemoMode } from "../demo/mode";
 
 type IndexProps = {
   subjectData: ResponseGetSubjectByCodeService;
   code: string;
   announcementId?: string;
   error?: SubjectLookupErrorProps;
+  /**
+   * The code is the how-to demo's own (DEMO_CLASS_CODE): the server looked
+   * nothing up. In a demo tab the page loads the sample subject in the
+   * browser; in any other tab no such class exists.
+   */
+  demoCode?: boolean;
 };
 
-function Index({ subjectData, code, announcementId, error }: IndexProps) {
+/** For the demo's class code: is this tab in demo mode? Unknown until mounted. */
+function useDemoCode(demoCode: boolean | undefined): "no" | "checking" | "demo" | "real" {
+  const [state, setState] = useState<"checking" | "demo" | "real">("checking");
+  useEffect(() => {
+    if (demoCode) setState(isDemoMode() ? "demo" : "real");
+  }, [demoCode]);
+  return demoCode ? state : "no";
+}
+
+function Index(props: IndexProps) {
+  const demo = useDemoCode(props.demoCode);
+  // Outside a demo tab the demo's code is a class that does not exist; no
+  // request is made for it. While that is being found out, nothing shows.
+  if (demo === "checking") return null;
+  if (demo === "real") return <SubjectNotFound />;
+  return <SubjectIndex {...props} />;
+}
+
+function SubjectIndex({ subjectData, code, announcementId, error }: IndexProps) {
   const subject = useGetSubjectByCode(code, {
     initialData: subjectData,
     enable: !!code,
@@ -88,6 +114,9 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
     // class that doesn't exist, not a failed load.
     const code = joinCodeFromQuery(query.subject_code);
     if (code === null) return { props: { error: NOT_FOUND } };
+    // The how-to demo's class code can never be a real one (demo/mode.ts), and
+    // the demo lives in the visitor's browser: nothing to fetch here.
+    if (code === DEMO_CLASS_CODE) return { props: { code, demoCode: true } };
     const subject = await GetSubjectByCodeService({ code });
     return {
       props: {

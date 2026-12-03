@@ -77,7 +77,7 @@ export default function ProgressTab({ subjectId, active }: TabPaneProps) {
           </div>
         )}
         {subject.data && view && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3" data-guide="progress-view">
             {panes.length > 1 && (
               <div
                 role="group"

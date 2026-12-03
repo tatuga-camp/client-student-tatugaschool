@@ -27,6 +27,7 @@ export function StudentGrid({ students, lang, pendingId, onPick }: Props) {
               type="button"
               disabled={off}
               aria-disabled={blocked || undefined}
+              data-guide="pick-student"
               onClick={() => {
                 if (!blocked) onPick(student);
               }}

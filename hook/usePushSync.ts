@@ -3,6 +3,7 @@ import { useGetStudent } from "../react-query";
 import { SubscribeStudentToPushService } from "../services";
 import { registerServiceWorker } from "../utils/notifications";
 import { safeGet, safeSet } from "../utils/safeStorage";
+import { isDemoMode } from "../demo/mode";
 
 // Browsers rotate or drop push subscriptions and the server deletes dead
 // ones, so once allowed we quietly re-send ours, at most once a day.
@@ -25,6 +26,8 @@ export function usePushSync(): void {
   }, []);
 
   useEffect(() => {
+    // Push is switched off in the demo.
+    if (isDemoMode()) return;
     if (!studentId || typeof Notification === "undefined") return;
     if (Notification.permission !== "granted") return;
     const last = Number(safeGet(syncKey(studentId)));

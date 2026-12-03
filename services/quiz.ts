@@ -7,6 +7,7 @@ import {
 import { getAccessToken } from "../utils/cookie";
 import { isPermanentIntegrityRejection } from "../utils/quizIntegrity";
 import createAxiosInstance from "./apiService";
+import { demoRequestState } from "../demo/adapter";
 
 const axiosInstance = createAxiosInstance();
 
@@ -78,6 +79,9 @@ export function sendIntegrityKeepalive(
   batch: IntegrityBatch,
 ): Promise<boolean> {
   if (batch.events.length === 0) return Promise.resolve(true);
+  // A raw fetch: never sent from the demo (nor from a page leaving it).
+  // "Delivered", so the caller does not keep the batch queued for a retry.
+  if (demoRequestState()) return Promise.resolve(true);
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL ?? "";
   const { access_token } = getAccessToken();
   if (!serverUrl || !access_token) return Promise.resolve(false);

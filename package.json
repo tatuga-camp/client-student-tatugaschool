@@ -11,7 +11,7 @@
     "start": "next start -p 8282",
     "lint": "next lint",
     "typecheck": "bun check",
-    "test": "tsx --test \"utils/**/*.test.ts\" \"components/**/*.test.ts\"",
+    "test": "tsx --test \"utils/**/*.test.ts\" \"components/**/*.test.ts\" \"demo/**/*.test.ts\"",
     "check:compat": "node scripts/check-browser-compat.mjs",
     "test:ios": "node --env-file-if-exists=tests/ios/.env tests/ios/run-ios.mjs"
   },

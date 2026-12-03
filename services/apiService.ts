@@ -14,6 +14,8 @@ import {
   waitForRateLimit,
 } from "../utils/rateLimit";
 import { serverNowSeconds } from "../utils/serverClock";
+import { demoAdapterNow } from "../demo/adapter";
+import { isDemoMode } from "../demo/mode";
 
 const createAxiosInstance = () => {
   const instance = axios.create({
@@ -24,6 +26,16 @@ const createAxiosInstance = () => {
 
   instance.interceptors.request.use(
     async (config) => {
+      // Demo mode (per tab): answer from the in-browser demo server. Checked
+      // first, so no rate-limit wait, no token logic, no cookies, no network.
+      // A page that has shown the demo and lost the flag gets no answer at
+      // all (demo/adapter.ts).
+      const demo = demoAdapterNow();
+      if (demo) {
+        config.adapter = demo;
+        return config;
+      }
+
       const request = config.url;
 
       // While the server's rate limit is in force, hold the request until
@@ -106,6 +118,10 @@ const createAxiosInstance = () => {
   instance.interceptors.response.use(
     (response) => response,
     async (error) => {
+      // The demo server's errors are final: no refresh, no redirect.
+      if (isDemoMode()) {
+        return Promise.reject(error);
+      }
       const originalRequest = error.config;
       if (error.response?.status === 429) {
         reportRateLimit(error.response.data);
@@ -178,6 +194,8 @@ const isTokenExpired = (token: string, leewaySeconds = 0) => {
  * student token lives minutes while a playing video sends nothing.
  */
 export const refreshAccessTokenWithin = async (seconds: number) => {
+  // The demo has no tokens.
+  if (isDemoMode()) return;
   const { access_token } = getAccessToken();
   if (access_token && !isTokenExpired(access_token, seconds)) return;
   const { refresh_token } = getRefetchtoken();
