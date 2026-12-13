@@ -1,7 +1,10 @@
-import { mascotForPhoto, mascotHash } from "../../utils/mascot";
+import {
+  mascotAvatarUrl,
+  mascotForPhoto,
+  mascotHash,
+} from "../../utils/mascot";
 
-export const avatarPhoto = (n: number) =>
-  `https://storage.tatugaschool.com/AVATAR/${n}.png`;
+export const avatarPhoto = mascotAvatarUrl;
 
 /** The guide mascot used on the sign-in screens that have a message. */
 export const guideClips = mascotForPhoto(avatarPhoto(1));

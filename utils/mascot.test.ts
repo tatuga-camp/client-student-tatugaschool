@@ -18,10 +18,22 @@ import {
   reactMascot,
 } from "./mascot";
 
+const AVATAR = (n: number) =>
+  `https://storage.tatugaschool.com/AVATAR/animation/mascot_${n}/original.png`;
+
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`);
 
 test("mascotForPhoto maps cartoon avatars only", () => {
-  assert.ok(mascotForPhoto("https://storage.tatugaschool.com/AVATAR/16.png"));
+  const photo =
+    "https://storage.tatugaschool.com/AVATAR/animation/mascot_16/original.png";
+  assert.equal(mascotForPhoto(photo)?.poster, photo);
+  // A row the photo migration has not reached yet is the same mascot.
+  assert.equal(
+    mascotForPhoto("https://storage.tatugaschool.com/AVATAR/16.png"),
+    mascotForPhoto(photo),
+  );
+  assert.equal(mascotForPhoto("https://storage.tatugaschool.com/AVATAR/21.png"), null);
+  assert.equal(mascotForPhoto("constructor"), null);
   assert.equal(
     mascotForPhoto("https://storage.tatugaschool.com/students/photo.jpg"),
     null,
@@ -164,7 +176,9 @@ test("mascotHash is 32-bit FNV-1a", () => {
   assert.equal(mascotHash("foobar"), 0xbf9cf968);
 });
 test("mascotKeyForStudent keeps a cartoon avatar's own mascot", () => {
-  assert.equal(mascotKeyForStudent({ id: "x", photo: "https://storage.tatugaschool.com/AVATAR/16.png" }), "https://storage.tatugaschool.com/AVATAR/16.png");
+  assert.equal(mascotKeyForStudent({ id: "x", photo: AVATAR(16) }), AVATAR(16));
+  // A row the photo migration has not reached yet keeps the same mascot.
+  assert.equal(mascotKeyForStudent({ id: "x", photo: "https://storage.tatugaschool.com/AVATAR/16.png" }), AVATAR(16));
 });
 test("mascotKeyForStudent picks a stable mascot for a real photo", () => {
   const s = { id: "6650f1c2a1b2c3d4e5f60718", photo: "https://storage.tatugaschool.com/photos/me.jpg" };
@@ -173,7 +187,7 @@ test("mascotKeyForStudent picks a stable mascot for a real photo", () => {
   assert.equal(mascotForStudent(s), mascotForPhoto(mascotKeyForStudent(s)));
 });
 
-const AVATAR = (n: number) => `https://storage.tatugaschool.com/AVATAR/${n}.png`;
+
 
 // Real ids from the dev subject fe5235 (StudentOnSubject and Student ids of
 // students without a cartoon photo), with the mascot each one has today.
