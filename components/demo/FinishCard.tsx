@@ -2,11 +2,11 @@ import React, { useEffect } from "react";
 import { LuArrowRight, LuX } from "react-icons/lu";
 import { demoLanguageData as t } from "../../data/languages/demo";
 import type { Language } from "../../interfaces";
-import { mascotForPhoto } from "../../utils/mascot";
+import { mascotAvatarUrl, mascotForPhoto } from "../../utils/mascot";
 import MascotAvatar from "../student/MascotAvatar";
 import { GUIDE_Z } from "./guideStyles";
 
-const MASCOT_PHOTO = "https://storage.tatugaschool.com/AVATAR/16.png";
+const MASCOT_PHOTO = mascotAvatarUrl(16);
 
 type Props = {
   language: Language;
