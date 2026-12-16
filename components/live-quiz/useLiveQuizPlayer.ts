@@ -47,15 +47,22 @@ const MAX_SENDS = 2;
 // How long one send waits for the server's acknowledgement.
 const ACK_TIMEOUT_MS = 10_000;
 
-// A server that drops us on purpose gets this many tries without a `state` in
-// between before the game counts as gone. The gateway accepts every socket and
-// then drops one whose ticket it refuses (game ended, never existed), so a
-// refused ticket ends here too, not in connect_error.
+// A server that drops us on purpose gets this many tries, with no connection
+// lasting STABLE_CONNECTION_MS in between, before the game counts as gone.
+// The gateway accepts every socket and then drops one whose ticket it refuses
+// (game ended, never existed), so a refused ticket ends here too, not in
+// connect_error. It also drops the oldest socket of a player with more than
+// three: a fourth tab gets a `state`, then is pushed out again by the next
+// one, so a `state` alone must not reset the count or the tabs cycle forever.
 const MAX_SERVER_DROPS = 3;
 
-// Wait before reconnecting after the server dropped us (as the teacher's
-// useLiveQuizHost does), so a refused ticket is not retried in a burst.
+// Wait this long times the try number before reconnecting after the server
+// dropped us (1 s, 2 s, 3 s), so a refused ticket is not retried in a burst
+// and a short server-side error is ridden out.
 export const SERVER_DROP_RETRY_MS = 1000;
+
+// A connection up this long counts as good: the drop count starts again.
+export const STABLE_CONNECTION_MS = 15_000;
 
 // Handshake failures before the first connect, before the phone stops
 // trying and offers Retry (server down, or the origin check refusing us).
@@ -160,6 +167,11 @@ export function useLiveQuizPlayer(ticket: string | null): {
       if (dropTimer) clearTimeout(dropTimer);
       dropTimer = null;
     };
+    let stableTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearStableTimer = () => {
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = null;
+    };
 
     retryRef.current = () => {
       if (connectedOnce || socket.active) return;
@@ -178,6 +190,11 @@ export function useLiveQuizPlayer(ticket: string | null): {
     socket.on("connect", () => {
       setStatus("live");
       connectedOnce = true;
+      clearStableTimer();
+      stableTimer = setTimeout(() => {
+        stableTimer = null;
+        serverDrops = 0;
+      }, STABLE_CONNECTION_MS);
       // An answer tapped while offline goes out now; one already sent and
       // not yet acknowledged goes out once more (send() counts).
       const pending = pendingRef.current;
@@ -202,6 +219,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     });
 
     socket.on("disconnect", (reason) => {
+      clearStableTimer();
       if (kicked) {
         endedRef.current = "kicked";
         setStatus("kicked");
@@ -212,17 +230,18 @@ export function useLiveQuizPlayer(ticket: string | null): {
         return;
       }
       if (reason === "io server disconnect" && serverDrops < MAX_SERVER_DROPS) {
-        // Either a server instance going away (another one takes the ticket)
-        // or the gateway refusing the ticket after accepting the socket. Try
-        // again after a pause; MAX_SERVER_DROPS of these with no `state`
-        // between them means the game is gone.
+        // A server instance going away (another one takes the ticket), the
+        // gateway refusing the ticket after accepting the socket, or this
+        // player's socket cap. Try again after a growing pause;
+        // MAX_SERVER_DROPS of these with no lasting connection between them
+        // means the game is gone.
         serverDrops += 1;
         setStatus("reconnecting");
         clearDropTimer();
         dropTimer = setTimeout(() => {
           dropTimer = null;
           socket.connect();
-        }, SERVER_DROP_RETRY_MS);
+        }, SERVER_DROP_RETRY_MS * serverDrops);
         return;
       }
       if (reason !== "io client disconnect") setStatus("gone");
@@ -230,7 +249,6 @@ export function useLiveQuizPlayer(ticket: string | null): {
     });
 
     socket.on("state", (next) => {
-      serverDrops = 0;
       setOffset(next.serverNow - Date.now());
       setState(next);
       const pending = pendingRef.current;
@@ -244,6 +262,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     socket.on("kicked", () => {
       kicked = true;
       clearDropTimer();
+      clearStableTimer();
       endedRef.current = "kicked";
       setStatus("kicked");
       const pending = pendingRef.current;
@@ -254,6 +273,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     return () => {
       retryRef.current = () => {};
       clearDropTimer();
+      clearStableTimer();
       socket.removeAllListeners();
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;

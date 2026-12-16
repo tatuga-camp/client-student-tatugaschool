@@ -11,6 +11,7 @@ import type { LiveState } from "../../interfaces/LiveQuiz";
 import {
   ackOutcome,
   answerFor,
+  gameNeverPlayed,
   readyToSend,
   secondsLeft,
   toggleChoice,
@@ -288,14 +289,15 @@ export function LivePlay({
         </div>
       );
   } else if (phase === "final" || phase === "ended" || status === "gone") {
+    // Ended in the lobby or before any result: no place or score to show.
     body =
-      final || phase === "final" ? (
+      (final || phase === "final") && !gameNeverPlayed(questionIndex, you, final) ? (
         <PlayFinal you={you} final={final} lang={lang} />
       ) : (
         <Message text={t.gone(lang)} />
       );
   } else if (phase === "lobby") {
-    body = <PlayWaiting state={state} you={you} lang={lang} />;
+    body = <PlayWaiting you={you} lang={lang} />;
   } else if (phase === "intro") {
     body = <PlayIntro key={questionIndex} state={state} lang={lang} />;
   } else if (phase === "watch") {

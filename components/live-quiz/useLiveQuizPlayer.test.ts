@@ -188,7 +188,7 @@ ModuleAny._load = function (request: string, ...rest: unknown[]) {
   return realLoad.call(this, request, ...rest);
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useLiveQuizPlayer, SERVER_DROP_RETRY_MS } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
+const { useLiveQuizPlayer, SERVER_DROP_RETRY_MS, STABLE_CONNECTION_MS } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
 ModuleAny._load = realLoad;
 
 // ------------------------------------------------------------------- helpers
@@ -439,25 +439,66 @@ it("connect_errors after a first connect never read as unreachable", () => {
   h.unmount();
 });
 
-it("a server-side drop reconnects by hand after a pause, up to three times without a state", () => {
+/** The server drops the socket on purpose ("io server disconnect"). */
+function serverDrop(s: FakeSocket) {
+  s.connected = false;
+  s.active = false;
+  s.fire("disconnect", "io server disconnect");
+}
+
+it("a server-side drop reconnects by hand after a growing pause, up to three short-lived tries", () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
   s.serverConnect();
-  for (let i = 0; i < 3; i++) {
-    s.connected = false;
-    s.active = false;
-    s.fire("disconnect", "io server disconnect");
+  for (let i = 1; i <= 3; i++) {
+    serverDrop(s);
     assert.equal(h.result.current.status, "reconnecting");
-    mock.timers.tick(SERVER_DROP_RETRY_MS - 1);
-    assert.equal(s.active, false, "no reconnect before the pause");
+    mock.timers.tick(SERVER_DROP_RETRY_MS * i - 1);
+    assert.equal(s.active, false, `no reconnect before pause ${i}`);
     mock.timers.tick(1);
     assert.equal(s.active, true, "socket.connect() was called");
     s.serverConnect();
   }
-  s.connected = false;
-  s.active = false;
-  s.fire("disconnect", "io server disconnect");
+  serverDrop(s);
   assert.equal(h.result.current.status, "gone");
+  h.unmount();
+});
+
+it("a state right after reconnecting does not reset the drop count (a capped tab stops)", () => {
+  // A fourth tab of one player: each connect gets a state, then the server
+  // pushes it out again when another tab takes the slot.
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  for (let i = 1; i <= 3; i++) {
+    serverDrop(s);
+    mock.timers.tick(SERVER_DROP_RETRY_MS * i);
+    s.serverConnect();
+    s.fire("state", stateFor(0));
+  }
+  serverDrop(s);
+  assert.equal(h.result.current.status, "gone");
+  mock.timers.tick(60_000);
+  assert.equal(s.active, false, "no further reconnect");
+  h.unmount();
+});
+
+it("a connection that lasts resets the drop count", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  for (let i = 1; i <= 3; i++) {
+    serverDrop(s);
+    mock.timers.tick(SERVER_DROP_RETRY_MS * i);
+    s.serverConnect();
+  }
+  // Up long enough: a later drop starts counting from one again.
+  mock.timers.tick(STABLE_CONNECTION_MS);
+  serverDrop(s);
+  assert.equal(h.result.current.status, "reconnecting");
+  mock.timers.tick(SERVER_DROP_RETRY_MS);
+  assert.equal(s.active, true, "first pause again");
   h.unmount();
 });
 
@@ -514,11 +555,9 @@ it("an answer after the server drops us for good settles at once", async () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
   s.serverConnect();
-  for (let i = 0; i < 3; i++) {
-    s.connected = false;
-    s.active = false;
-    s.fire("disconnect", "io server disconnect");
-    mock.timers.tick(SERVER_DROP_RETRY_MS);
+  for (let i = 1; i <= 3; i++) {
+    serverDrop(s);
+    mock.timers.tick(SERVER_DROP_RETRY_MS * i);
     s.serverConnect();
   }
   s.connected = false;

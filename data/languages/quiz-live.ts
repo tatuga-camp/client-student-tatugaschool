@@ -51,6 +51,9 @@ export const quizLiveLanguage = {
     language === "th"
       ? "ใส่ตัวอักษรหรือตัวเลขอย่างน้อย 1 ตัว"
       : "Use at least one letter or number",
+  /** Under a failed signed-in join in a public game. */
+  playAsGuest: (language: Language) =>
+    language === "th" ? "หรือเล่นแบบผู้เยี่ยมชม" : "Or play as a guest",
 
   // A class game
   notEnrolled: (language: Language) =>
@@ -98,12 +101,6 @@ export const quizLiveLanguage = {
     language === "th"
       ? "ดูที่จอใหญ่ เกมจะเริ่มเร็ว ๆ นี้"
       : "Look at the big screen. The game starts soon.",
-  players: (language: Language, n: number) =>
-    language === "th"
-      ? `ผู้เล่น ${n} คน`
-      : n === 1
-        ? "1 player"
-        : `${n} players`,
 
   // While playing: the strip under the header
   waitingForTeacher: (language: Language) =>

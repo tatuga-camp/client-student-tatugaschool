@@ -276,6 +276,9 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
   );
 
   if (signedIn) {
+    // A public game takes guests: if the signed-in join fails, the student
+    // can still play with a nickname.
+    const guest = data.access === "PUBLIC" ? { liveKey, onJoined } : null;
     return (
       <Shell title={title}>
         {notEnrolled && data.roster ? (
@@ -291,18 +294,18 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
             {signInWithRoster(data.roster)}
           </>
         ) : notEnrolled ? (
-          <Message
-            tone="error"
+          <JoinFailed
             text={t.notEnrolled(lang)}
             action={
               <Link href="/welcome" className="chunky-btn chunky-btn-secondary">
                 {t.signInToClass(lang)}
               </Link>
             }
+            guest={guest}
+            lang={lang}
           />
         ) : joinError ? (
-          <Message
-            tone="error"
+          <JoinFailed
             text={joinError}
             action={
               <button
@@ -314,6 +317,8 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
                 {t.retry(lang)}
               </button>
             }
+            guest={guest}
+            lang={lang}
           />
         ) : waitForTap && !busy ? (
           <Message
@@ -366,6 +371,38 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
         }
       />
     </Shell>
+  );
+}
+
+/**
+ * A signed-in join that failed: the error and its action, and in a public
+ * game the nickname form under it ("Or play as a guest").
+ */
+export function JoinFailed({
+  text,
+  action,
+  guest,
+  lang,
+}: {
+  text: string;
+  action: React.ReactNode;
+  guest: { liveKey: LiveKey; onJoined: (ticket: string) => void } | null;
+  lang: Language;
+}) {
+  if (!guest) return <Message tone="error" text={text} action={action} />;
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-col items-center gap-3 pt-6 text-center">
+        <p role="alert" className="max-w-xs text-base font-bold text-error-color">
+          {text}
+        </p>
+        {action}
+      </div>
+      <p className="mt-8 border-t border-icon-color/10 pt-4 text-center text-sm font-semibold text-icon-color/70">
+        {t.playAsGuest(lang)}
+      </p>
+      <NicknameForm liveKey={guest.liveKey} lang={lang} onJoined={guest.onJoined} />
+    </div>
   );
 }
 

@@ -10,18 +10,26 @@ type Props = {
   onTap: (index: number) => void;
   /** Sending, or sent: taps do nothing. */
   locked: boolean;
+  /** The question is off on phones (settings.questionOnPhones false). */
+  lettersOnly: boolean;
   lang: Language;
 };
 
 /**
  * The choice buttons. With the question on the phone each button carries its
- * text (and picture); with it off (`prompt === ''`) they are big letters, a
+ * text (and picture); with it off (`lettersOnly`) they are big letters, a
  * 2 × 2 grid for four choices and a scrolling two-column grid for more.
  * The colours and letters match the teacher's screen.
  */
-export function PlayChoices({ question, picked, onTap, locked, lang }: Props) {
+export function PlayChoices({
+  question,
+  picked,
+  onTap,
+  locked,
+  lettersOnly,
+  lang,
+}: Props) {
   const multiple = question.type === "MULTIPLE";
-  const lettersOnly = question.prompt === "";
   const few = question.choices.length <= 4;
 
   const button = (index: number) => {

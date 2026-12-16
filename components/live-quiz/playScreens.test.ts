@@ -97,10 +97,11 @@ const renderQuestion = (
   lang: "en" | "th" = "en",
   draft = { picked: [] as number[], blanks: [] as string[], sending: false, failed: false },
   ready = false,
+  questionOnPhones = true,
 ) =>
   renderToStaticMarkup(
     withQuery(h(PlayQuestion, {
-      state: state({ question: q }),
+      state: state({ question: q, settings: { ...state().settings, questionOnPhones } }),
       question: q,
       now: 0,
       offset: 0,
@@ -116,7 +117,13 @@ const renderQuestion = (
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
 test("PlayQuestion: question off shows the big-screen line and letter buttons", () => {
-  const html = renderQuestion(question({ prompt: "", choices: choices(4, false) }));
+  const html = renderQuestion(
+    question({ prompt: "", choices: choices(4, false) }),
+    "en",
+    undefined,
+    false,
+    false,
+  );
   assert.match(html, /Read the question on the big screen/);
   assert.match(html, /grid grid-cols-2/);
   assert.match(html, /auto-rows-fr/, "four choices fill a 2 x 2 grid");
@@ -125,10 +132,19 @@ test("PlayQuestion: question off shows the big-screen line and letter buttons", 
   }
 });
 
+test("PlayQuestion: question on with an empty prompt keeps the choice texts", () => {
+  // A picture-only question: the setting decides, not the empty prompt.
+  const html = renderQuestion(question({ prompt: "" }));
+  assert.doesNotMatch(html, /Read the question on the big screen/);
+  assert.match(html, />Choice text 2</);
+  assert.match(html, /aria-label="Choice C: Choice text 2"/);
+  assert.doesNotMatch(html, /grid grid-cols-2/);
+});
+
 test("PlayChoices: 20 letter-only choices use a two-column grid that is not stretched", () => {
   const q = question({ prompt: "", choices: choices(20, false) });
   const html = renderToStaticMarkup(
-    h(PlayChoices, { question: q, picked: [], onTap: noop, locked: false, lang: "en" }),
+    h(PlayChoices, { question: q, picked: [], onTap: noop, locked: false, lettersOnly: true, lang: "en" }),
   );
   assert.equal(count(html, /<button/g), 20);
   assert.match(html, /aria-label="Choice T"/);
@@ -138,7 +154,7 @@ test("PlayChoices: 20 letter-only choices use a two-column grid that is not stre
 
 test("PlayChoices: SINGLE fades the others after a tap; MULTIPLE shows ticks", () => {
   const single = renderToStaticMarkup(
-    h(PlayChoices, { question: question(), picked: [1], onTap: noop, locked: true, lang: "en" }),
+    h(PlayChoices, { question: question(), picked: [1], onTap: noop, locked: true, lettersOnly: false, lang: "en" }),
   );
   assert.equal(count(single, /opacity-40/g), 3);
   assert.equal(count(single, /aria-pressed="true"/g), 1);
@@ -148,6 +164,7 @@ test("PlayChoices: SINGLE fades the others after a tap; MULTIPLE shows ticks", (
       picked: [0, 2],
       onTap: noop,
       locked: false,
+      lettersOnly: false,
       lang: "en",
     }),
   );
@@ -181,6 +198,10 @@ test("PlayQuestion: FILL_BLANK draws one 16 px box per blank, in both modes", ()
   for (const prompt of ["Fill in: __ and __", ""]) {
     const html = renderQuestion(
       question({ type: "FILL_BLANK", prompt, choices: [], blankCount: 2, buttonsOk: false }),
+      "en",
+      undefined,
+      false,
+      prompt !== "",
     );
     assert.equal(count(html, /<input/g), 2);
     // text-base is 16 px: iPhone does not zoom in on focus.
@@ -419,17 +440,13 @@ test("PlaySent: an ok ack that lands while Sending shows Answer sent; typed blan
   assert.doesNotMatch(html, /Waiting for everyone else/);
 });
 
-test("PlayWaiting: you're in with the name and the player count, in both languages", () => {
-  const en = renderToStaticMarkup(
-    h(PlayWaiting, { state: state({ phase: "lobby", questionIndex: -1, question: null, playerCount: 1 }), you: you(), lang: "en" }),
-  );
+test("PlayWaiting: you're in with the name, and no player count that would go stale", () => {
+  const en = renderToStaticMarkup(h(PlayWaiting, { you: you(), lang: "en" }));
   assert.match(en, /You&#x27;re in, Nida!/);
-  assert.match(en, /1 player</);
-  const th = renderToStaticMarkup(
-    h(PlayWaiting, { state: state({ phase: "lobby", questionIndex: -1, question: null }), you: you({ name: "ณัฐณิชา" }), lang: "th" }),
-  );
+  assert.doesNotMatch(en, /player/i);
+  const th = renderToStaticMarkup(h(PlayWaiting, { you: you({ name: "ณัฐณิชา" }), lang: "th" }));
   assert.match(th, /เข้าร่วมแล้ว ณัฐณิชา!/);
-  assert.match(th, /ผู้เล่น 18 คน/);
+  assert.doesNotMatch(th, /ผู้เล่น/);
 });
 
 test("PlayIntro: question n of total and a count that starts at 3", () => {

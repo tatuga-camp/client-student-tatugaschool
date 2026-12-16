@@ -195,20 +195,24 @@ export function PlayQuestion({
   onSend,
   lang,
 }: Props) {
-  const onPhone = question.prompt !== "";
+  // The setting decides, not an empty prompt: a picture-only question with
+  // the question on phones still shows its choice texts.
+  const onPhone = state.settings.questionOnPhones;
   const locked = draft.sending;
   return (
     <div className="flex flex-1 flex-col gap-3 px-4 pb-6 pt-1">
       {onPhone ? (
-        <div className="lq-drop max-h-[35dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 py-3 text-center text-base font-bold text-icon-color">
-          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-            {question.type === "FILL_BLANK" ? (
-              <FillBlankPrompt prompt={question.prompt} />
-            ) : (
-              question.prompt
-            )}
-          </p>
-        </div>
+        question.prompt !== "" && (
+          <div className="lq-drop max-h-[35dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 py-3 text-center text-base font-bold text-icon-color">
+            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+              {question.type === "FILL_BLANK" ? (
+                <FillBlankPrompt prompt={question.prompt} />
+              ) : (
+                question.prompt
+              )}
+            </p>
+          </div>
+        )
       ) : (
         <p className="text-center text-sm font-semibold text-white/90">
           {t.readOnBigScreen(lang)}
@@ -247,6 +251,7 @@ export function PlayQuestion({
             picked={draft.picked}
             onTap={onTap}
             locked={locked}
+            lettersOnly={!onPhone}
             lang={lang}
           />
           {question.type === "MULTIPLE" && (

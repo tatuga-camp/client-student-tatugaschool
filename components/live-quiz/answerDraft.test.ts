@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { LiveLast, LiveQuestion } from "../../interfaces/LiveQuiz";
+import type { LiveFinal, LiveLast, LiveQuestion, LiveYou } from "../../interfaces/LiveQuiz";
 import {
   ackOutcome,
   answerFor,
   choiceColor,
   choiceLetter,
+  gameNeverPlayed,
   readyToSend,
   resultTone,
   secondsLeft,
@@ -147,4 +148,53 @@ test("secondsLeft counts whole seconds up, never below zero", () => {
   // deadline in server time, offset = server - phone
   assert.equal(secondsLeft(15_000, 0, 5_000), 10);
   assert.equal(secondsLeft(null, 0, 0), null);
+});
+
+test("gameNeverPlayed: ended in the lobby, or before any result, has nothing to show", () => {
+  const you = (extra: Partial<LiveYou> = {}): LiveYou => ({
+    playerId: "p1",
+    name: "Nida",
+    photo: "",
+    gameScore: 0,
+    place: 3,
+    gapToNext: null,
+    nextName: null,
+    last: null,
+    answeredCurrent: false,
+    ...extra,
+  });
+  const standing = (playerId: string, gameScore: number) => ({
+    playerId,
+    name: playerId,
+    photo: "",
+    gameScore,
+    place: 1,
+    placeChange: 0,
+  });
+  const zeroFinal: LiveFinal = {
+    standings: [standing("p1", 0), standing("p2", 0)],
+    playedAll: false,
+    gradesSaved: false,
+  };
+  // Ended in the lobby.
+  assert.equal(gameNeverPlayed(-1, you(), zeroFinal), true);
+  assert.equal(gameNeverPlayed(-1, you(), null), true);
+  // Ended during the first question, before its reveal.
+  assert.equal(gameNeverPlayed(0, you(), zeroFinal), true);
+  assert.equal(gameNeverPlayed(0, you(), null), true);
+  // Someone scored: a real final.
+  const scored = { ...zeroFinal, standings: [standing("p1", 0), standing("p2", 900)] };
+  assert.equal(gameNeverPlayed(0, you(), scored), false);
+  // This player has a result (even a zero one): a real final.
+  const last: LiveLast = {
+    questionIndex: 0,
+    correct: false,
+    fraction: 0,
+    gamePoints: 0,
+    basePoints: 0,
+    speedPoints: 0,
+  };
+  assert.equal(gameNeverPlayed(0, you({ last }), zeroFinal), false);
+  // No final event yet: the player's own score decides.
+  assert.equal(gameNeverPlayed(2, you({ gameScore: 500 }), null), false);
 });

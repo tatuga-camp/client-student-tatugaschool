@@ -4,8 +4,10 @@
 import type {
   LiveAnswer,
   LiveAnswerAck,
+  LiveFinal,
   LiveLast,
   LiveQuestion,
+  LiveYou,
 } from "../../interfaces/LiveQuiz";
 
 /** A tap on choice `index`: SINGLE replaces the pick, MULTIPLE toggles it. */
@@ -110,4 +112,19 @@ export function secondsLeft(
 ): number | null {
   if (deadlineAt === null) return null;
   return Math.max(0, Math.ceil((deadlineAt - offset - now) / 1000));
+}
+
+/**
+ * The game ended before it really started (in the lobby, or before any
+ * result came in): there is no place or score worth showing, only "over".
+ */
+export function gameNeverPlayed(
+  questionIndex: number,
+  you: LiveYou,
+  final: LiveFinal | null,
+): boolean {
+  if (questionIndex < 0) return true;
+  if (you.last !== null) return false;
+  const scores = final ? final.standings.map((s) => s.gameScore) : [you.gameScore];
+  return scores.every((score) => score === 0);
 }
