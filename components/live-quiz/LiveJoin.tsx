@@ -33,6 +33,7 @@ import { joinErrorMessage } from "./joinError";
 import LoadingSpinner from "../common/LoadingSpinner";
 import {
   browserToken,
+  cleanNickname,
   NICKNAME_MAX,
   NICKNAME_MIN,
   nicknameLength,
@@ -376,7 +377,7 @@ function NicknameForm({
     try {
       const { playerTicket } = await JoinLivePublicService(
         liveKey,
-        nickname.trim(),
+        cleanNickname(nickname),
         browserToken(),
       );
       onJoined(playerTicket);

@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   browserToken,
+  cleanNickname,
   createAutoJoinGate,
   kickedKey,
   markKicked,
+  NICKNAME_MAX,
   nicknameHasLetter,
   nicknameLength,
   nicknameOk,
@@ -142,4 +144,14 @@ test("nicknameOk wants a letter or digit, like the server", () => {
 test("nicknameLength collapses inner spaces, like the server", () => {
   assert.equal(nicknameLength("a     b"), 3);
   assert.equal(nicknameOk("a" + " ".repeat(30) + "b"), true);
+});
+
+test("cleanNickname is the string the join form sends: what nicknameOk measured", () => {
+  const typed = "  Nida" + " ".repeat(250) + "Lee\t ";
+  assert.equal(nicknameOk(typed), true);
+  const sent = cleanNickname(typed);
+  assert.equal(sent, "Nida Lee");
+  // The server refuses more than 200 characters; an accepted name never gets near it.
+  assert.ok(Array.from(sent).length <= NICKNAME_MAX);
+  assert.equal(Array.from(sent).length, nicknameLength(typed));
 });

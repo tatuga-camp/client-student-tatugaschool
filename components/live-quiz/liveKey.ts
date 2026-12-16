@@ -122,8 +122,11 @@ export function createAutoJoinGate(gameKey: string): () => boolean {
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 20;
 
-/** The nickname as the server keeps it: trimmed, inner spaces collapsed. */
-function cleanNickname(nickname: string): string {
+/**
+ * The nickname as the server keeps it: trimmed, inner spaces collapsed.
+ * Send this string, so the server sees exactly what nicknameOk measured.
+ */
+export function cleanNickname(nickname: string): string {
   return nickname.trim().replace(/\s+/g, " ");
 }
 
