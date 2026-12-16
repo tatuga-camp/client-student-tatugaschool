@@ -30,3 +30,8 @@ test("isFrameExcluded skips the big-screen routes and the quiz only", () => {
   );
   assert.equal(isFrameExcluded("/"), false);
 });
+
+test("isFrameExcluded skips the live quiz page", () => {
+  assert.equal(isFrameExcluded("/live/[key]"), true);
+  assert.equal(isFrameExcluded("/live/abc"), true);
+});

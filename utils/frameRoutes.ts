@@ -4,6 +4,8 @@ const EXCLUDED_PREFIXES = [
   "/word-cloud/results",
   "/progress/",
   "/subject/[subjectId]/quiz/",
+  // A live quiz plays full screen on the phone, like the quiz.
+  "/live/",
   // The demo's entry page draws its own layout (a phone frame and a panel).
   "/demo/",
 ];

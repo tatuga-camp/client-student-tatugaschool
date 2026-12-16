@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, Socket } from "socket.io-client";
+import type {
+  LiveAnswer,
+  LiveAnswerAck,
+  LiveFinal,
+  LiveReveal,
+  LiveState,
+  LiveYou,
+} from "../../interfaces/LiveQuiz";
+
+export type LivePlayerStatus =
+  | "connecting"
+  | "live"
+  | "reconnecting"
+  | "kicked"
+  | "gone";
+
+type ServerToClient = {
+  state: (state: LiveState) => void;
+  you: (you: LiveYou) => void;
+  reveal: (reveal: LiveReveal) => void;
+  final: (final: LiveFinal) => void;
+  kicked: (payload: Record<string, never>) => void;
+};
+
+type ClientToServer = {
+  answer: (answer: LiveAnswer, ack: (result: LiveAnswerAck) => void) => void;
+};
+
+type PlayerSocket = Socket<ServerToClient, ClientToServer>;
+
+/** The answer for the current question, until the server acknowledges it. */
+type Pending = {
+  answer: LiveAnswer;
+  /** How many times it has gone out: once, plus one re-send after a reconnect. */
+  sends: number;
+  done: boolean;
+  resolve: (ack: LiveAnswerAck) => void;
+  promise: Promise<LiveAnswerAck>;
+};
+
+const MAX_SENDS = 2;
+
+// A server that drops us on purpose (a redeploy can) gets this many tries
+// without a `state` in between before the game counts as gone.
+const MAX_SERVER_DROPS = 3;
+
+function socketUrl(): string {
+  const base = (process.env.NEXT_PUBLIC_SERVER_URL ?? "").replace(/\/+$/, "");
+  return `${base}/live-quiz`;
+}
+
+/**
+ * One player's connection to a live game. The ticket comes from a join call;
+ * null means not joined yet (nothing connects).
+ *
+ * `offset` is server time minus this phone's time, in ms: a deadline on this
+ * phone is `state.deadlineAt - offset`.
+ *
+ * `answer` keeps what it sent for the current question and re-sends it once
+ * after a reconnect; the server's acknowledgement (which may be `duplicate`
+ * when the first one did arrive) decides what the screen shows.
+ */
+export function useLiveQuizPlayer(ticket: string | null): {
+  status: LivePlayerStatus;
+  state: LiveState | null;
+  you: LiveYou | null;
+  reveal: LiveReveal | null;
+  final: LiveFinal | null;
+  offset: number;
+  answer(a: LiveAnswer): Promise<LiveAnswerAck>;
+} {
+  const [status, setStatus] = useState<LivePlayerStatus>("connecting");
+  const [state, setState] = useState<LiveState | null>(null);
+  const [you, setYou] = useState<LiveYou | null>(null);
+  const [reveal, setReveal] = useState<LiveReveal | null>(null);
+  const [final, setFinal] = useState<LiveFinal | null>(null);
+  const [offset, setOffset] = useState(0);
+
+  const socketRef = useRef<PlayerSocket | null>(null);
+  const pendingRef = useRef<Pending | null>(null);
+
+  const settle = useCallback((pending: Pending, ack: LiveAnswerAck) => {
+    if (pending.done) return;
+    pending.done = true;
+    if (pendingRef.current === pending) pendingRef.current = null;
+    pending.resolve(ack);
+  }, []);
+
+  const send = useCallback(
+    (pending: Pending) => {
+      const socket = socketRef.current;
+      // Only while connected: socket.io would otherwise buffer the emit and
+      // send it again on its own when it reconnects.
+      if (!socket?.connected || pending.done || pending.sends >= MAX_SENDS) {
+        return;
+      }
+      pending.sends += 1;
+      socket.emit("answer", pending.answer, (ack) => settle(pending, ack));
+    },
+    [settle],
+  );
+
+  useEffect(() => {
+    setStatus("connecting");
+    setState(null);
+    setYou(null);
+    setReveal(null);
+    setFinal(null);
+    if (!ticket) return;
+
+    const socket: PlayerSocket = io(socketUrl(), {
+      transports: ["websocket"],
+      auth: { ticket },
+    });
+    socketRef.current = socket;
+    let connectedOnce = false;
+    let kicked = false;
+    let serverDrops = 0;
+
+    socket.on("connect", () => {
+      setStatus("live");
+      connectedOnce = true;
+      // An answer tapped while offline goes out now; one already sent and
+      // not yet acknowledged goes out once more (send() counts).
+      const pending = pendingRef.current;
+      if (pending) send(pending);
+    });
+
+    socket.on("connect_error", () => {
+      if (socket.active) {
+        setStatus(connectedOnce ? "reconnecting" : "connecting");
+      } else {
+        // The server refused the ticket: the game ended or never existed.
+        setStatus(kicked ? "kicked" : "gone");
+      }
+    });
+
+    socket.on("disconnect", (reason) => {
+      if (kicked) {
+        setStatus("kicked");
+        return;
+      }
+      if (socket.active) {
+        setStatus("reconnecting");
+        return;
+      }
+      if (reason === "io server disconnect" && serverDrops < MAX_SERVER_DROPS) {
+        // A server instance going away can drop us on purpose; another one
+        // takes the ticket. A refusal lands in connect_error as "gone".
+        serverDrops += 1;
+        setStatus("reconnecting");
+        socket.connect();
+        return;
+      }
+      if (reason !== "io client disconnect") setStatus("gone");
+    });
+
+    socket.on("state", (next) => {
+      serverDrops = 0;
+      setOffset(next.serverNow - Date.now());
+      setState(next);
+      const pending = pendingRef.current;
+      if (pending && pending.answer.question !== next.questionIndex) {
+        settle(pending, { ok: false, reason: "phase" });
+      }
+    });
+    socket.on("you", setYou);
+    socket.on("reveal", setReveal);
+    socket.on("final", setFinal);
+    socket.on("kicked", () => {
+      kicked = true;
+      setStatus("kicked");
+      const pending = pendingRef.current;
+      if (pending) settle(pending, { ok: false, reason: "kicked" });
+      socket.disconnect();
+    });
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+      const pending = pendingRef.current;
+      if (pending) settle(pending, { ok: false, reason: "phase" });
+    };
+  }, [ticket, send, settle]);
+
+  const answer = useCallback(
+    (a: LiveAnswer): Promise<LiveAnswerAck> => {
+      const previous = pendingRef.current;
+      // One answer per question: a second tap while the first is still on
+      // its way waits for the same acknowledgement.
+      if (previous && !previous.done) {
+        if (previous.answer.question === a.question) return previous.promise;
+        settle(previous, { ok: false, reason: "phase" });
+      }
+      let resolve: (ack: LiveAnswerAck) => void = () => {};
+      const promise = new Promise<LiveAnswerAck>((r) => (resolve = r));
+      const pending: Pending = {
+        answer: a,
+        sends: 0,
+        done: false,
+        resolve,
+        promise,
+      };
+      pendingRef.current = pending;
+      send(pending);
+      return promise;
+    },
+    [send, settle],
+  );
+
+  return { status, state, you, reveal, final, offset, answer };
+}
