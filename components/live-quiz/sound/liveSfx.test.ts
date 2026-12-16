@@ -90,3 +90,19 @@ test("close closes the context and later plays are silent", () => {
   sfx.play("tap");
   assert.equal(log.oscillators, 0);
 });
+
+test("play resumes a context iOS left interrupted, and running() reports it", () => {
+  const { ctx, log } = fakeContext();
+  const sfx = createPhoneSfx(() => ctx as never);
+  assert.equal(sfx.running(), false);
+  sfx.unlock();
+  ctx.state = "running";
+  assert.equal(sfx.running(), true);
+  const before = log.resumed;
+  sfx.play("tap");
+  assert.equal(log.resumed, before, "a running context is not resumed again");
+  ctx.state = "interrupted";
+  assert.equal(sfx.running(), false);
+  sfx.play("tap");
+  assert.equal(log.resumed, before + 1);
+});

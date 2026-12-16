@@ -5,6 +5,7 @@ import { Sheet } from "../app/Sheet";
 import type { Language } from "../../interfaces";
 import type { LiveAttachment, LiveQuestion, LiveState } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
+import { promptSegments } from "../../utils/quizTake";
 import { PlayBlanks } from "./PlayBlanks";
 import { PlayChoices } from "./PlayChoices";
 import { ClipButton } from "./PlayWatch";
@@ -127,6 +128,36 @@ function TimerBar({
   );
 }
 
+/**
+ * A fill-in prompt with each `{{blankId}}` drawn as a numbered gap, numbered
+ * by first appearance in the prompt: gap n is the box labelled "Blank n"
+ * (the server keeps the blanks in prompt order).
+ */
+function FillBlankPrompt({ prompt }: { prompt: string }) {
+  const numbers = new Map<string, number>();
+  return (
+    <>
+      {promptSegments(prompt).map((segment, i) => {
+        if (segment.kind === "text") return <span key={i}>{segment.text}</span>;
+        let n = numbers.get(segment.blankId);
+        if (n === undefined) {
+          n = numbers.size + 1;
+          numbers.set(segment.blankId, n);
+        }
+        return (
+          <span
+            key={i}
+            className="mx-0.5 inline-flex items-baseline gap-1 rounded-md bg-primary-color/10 px-1.5 text-primary-color"
+          >
+            <span className="text-xs">({n})</span>
+            <span aria-hidden>____</span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export type DraftView = {
   picked: number[];
   blanks: string[];
@@ -171,7 +202,11 @@ export function PlayQuestion({
       {onPhone ? (
         <div className="lq-drop max-h-[35dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 py-3 text-center text-base font-bold text-icon-color">
           <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-            {question.prompt}
+            {question.type === "FILL_BLANK" ? (
+              <FillBlankPrompt prompt={question.prompt} />
+            ) : (
+              question.prompt
+            )}
           </p>
         </div>
       ) : (

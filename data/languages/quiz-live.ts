@@ -228,7 +228,6 @@ export const quizLiveLanguage = {
     language === "th" ? "อันดับสูงสุด" : "Top players",
   thanksForPlaying: (language: Language) =>
     language === "th" ? "ขอบคุณที่ร่วมเล่น!" : "Thanks for playing!",
-  close: (language: Language) => (language === "th" ? "ปิด" : "Close"),
 };
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */

@@ -27,6 +27,8 @@ export function unlockPhoneSound(): void {
 export function usePhoneSound(): {
   play(s: PhoneSound): void;
   unlock(): void;
+  /** Whether audio is unlocked and running. */
+  running(): boolean;
   muted: boolean;
   setMuted(m: boolean): void;
 } {
@@ -49,5 +51,6 @@ export function usePhoneSound(): {
   }, []);
   const play = useCallback((s: PhoneSound) => engine().play(s), []);
   const unlock = useCallback(() => engine().unlock(), []);
-  return { play, unlock, muted, setMuted };
+  const running = useCallback(() => engine().running(), []);
+  return { play, unlock, running, muted, setMuted };
 }

@@ -97,27 +97,33 @@ export function PlayResult({
   you,
   reveal,
   play,
+  quiet = false,
   lang,
 }: {
   state: LiveState;
   you: LiveYou;
   reveal: LiveReveal | null;
   play: (s: PhoneSound) => void;
+  /** This result was already shown before a reload: no sound again. */
+  quiet?: boolean;
   lang: Language;
 }) {
   // `last` may still describe an earlier question (no answer to this one).
   const last =
     you.last && you.last.questionIndex === state.questionIndex ? you.last : null;
-  const tone = resultTone(last);
+  // The server scores a player who did not answer with zeros: that is no
+  // answer, not a wrong one.
+  const tone =
+    last && last.fraction === 0 && !you.answeredCurrent ? "none" : resultTone(last);
   const mood = tone === "right" || tone === "partial" ? "happy" : tone === "wrong" ? "sad" : undefined;
   // One sound per question, when its result shows (not on a re-render).
   const soundFor = useRef(-1);
   useEffect(() => {
-    if (state.phase !== "reveal" || tone === "none") return;
+    if (state.phase !== "reveal" || tone === "none" || quiet) return;
     if (soundFor.current === state.questionIndex) return;
     soundFor.current = state.questionIndex;
     play(tone === "wrong" ? "wrong" : "right");
-  }, [state.phase, state.questionIndex, tone, play]);
+  }, [state.phase, state.questionIndex, tone, play, quiet]);
   const celebrate = tone === "right" || tone === "partial";
   const thisReveal =
     reveal && reveal.questionIndex === state.questionIndex ? reveal : null;

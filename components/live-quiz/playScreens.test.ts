@@ -469,3 +469,35 @@ test("PlayFinal: own place from the final standings, top three in place order", 
   assert.match(early, /คุณได้อันดับที่ 9/);
   assert.doesNotMatch(early, /อันดับสูงสุด/);
 });
+
+test("PlayQuestion: a FILL_BLANK prompt shows numbered gaps, never the {{id}} markers", () => {
+  const html = renderQuestion(
+    question({
+      type: "FILL_BLANK",
+      prompt: "The capital of {{k3f9a}} is {{zz_1}}; {{k3f9a}} is in Asia.",
+      choices: [],
+      blankCount: 2,
+      buttonsOk: false,
+    }),
+  );
+  assert.doesNotMatch(html, /\{\{/);
+  assert.doesNotMatch(html, /k3f9a|zz_1/);
+  // Numbered in prompt order; a repeated marker keeps its number.
+  const gaps = [...html.matchAll(/<span class="text-xs">\((\d)\)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(gaps, ["1", "2", "1"]);
+  assert.match(html, /The capital of /);
+  assert.match(html, /Blank 1/);
+  assert.match(html, /Blank 2/);
+});
+
+test("PlayResult: scored zero without answering reads as no answer, not wrong", () => {
+  const html = result(
+    you({
+      answeredCurrent: false,
+      last: { questionIndex: 3, correct: false, fraction: 0, gamePoints: 0, basePoints: 0, speedPoints: 0 },
+    }),
+  );
+  assert.match(html, /No answer/);
+  assert.doesNotMatch(html, /Not this time/);
+  assert.doesNotMatch(html, /lq-shake/);
+});

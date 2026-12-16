@@ -403,6 +403,36 @@ it("a connect_error while socket.io retries is connecting, then reconnecting", (
   h.unmount();
 });
 
+it("a handshake that keeps failing before the first connect is unreachable; retry tries again", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  for (let i = 0; i < 4; i++) s.fire("connect_error", new Error("websocket error"));
+  assert.equal(h.result.current.status, "connecting");
+  s.fire("connect_error", new Error("websocket error"));
+  assert.equal(h.result.current.status, "unreachable");
+  assert.equal(s.active, false, "stopped trying");
+  h.result.current.retry();
+  assert.equal(h.result.current.status, "connecting");
+  assert.equal(s.active, true, "socket.connect() was called");
+  // The count starts again after a retry.
+  for (let i = 0; i < 4; i++) s.fire("connect_error", new Error("websocket error"));
+  assert.equal(h.result.current.status, "connecting");
+  s.serverConnect();
+  assert.equal(h.result.current.status, "live");
+  h.unmount();
+});
+
+it("connect_errors after a first connect never read as unreachable", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.transportDrop();
+  for (let i = 0; i < 10; i++) s.fire("connect_error", new Error("websocket error"));
+  assert.equal(h.result.current.status, "reconnecting");
+  assert.equal(s.active, true);
+  h.unmount();
+});
+
 it("a server-side drop reconnects by hand, up to three times without a state", () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];

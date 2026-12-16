@@ -45,6 +45,8 @@ export function createPhoneSfx(makeContext: () => ContextLike | null = browserCo
   play(s: PhoneSound): void;
   setMuted(m: boolean): void;
   close(): void;
+  /** The audio context exists and is running (audio is unlocked). */
+  running(): boolean;
 } {
   let ctx: ContextLike | null = null;
   let master: (NodeLike & { gain: { value: number } }) | null = null;
@@ -107,7 +109,8 @@ export function createPhoneSfx(makeContext: () => ContextLike | null = browserCo
     play(s) {
       if (muted || closed || !ctx) return;
       try {
-        if (ctx.state === "suspended") void ctx.resume();
+        // iOS leaves a context "interrupted" after a lock or a call.
+        if (ctx.state !== "running") void ctx.resume();
         sounds[s]();
       } catch {
         // A failed note must never break the game screen.
@@ -115,6 +118,9 @@ export function createPhoneSfx(makeContext: () => ContextLike | null = browserCo
     },
     setMuted(m) {
       muted = m;
+    },
+    running() {
+      return !!ctx && ctx.state === "running";
     },
     close() {
       closed = true;

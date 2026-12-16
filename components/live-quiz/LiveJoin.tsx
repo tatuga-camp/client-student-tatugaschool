@@ -263,10 +263,34 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
     );
   }
 
+  const signInWithRoster = (roster: RosterEntry[]) => (
+    <RosterSignIn
+      roster={roster}
+      lang={lang}
+      onSignedIn={() => {
+        autoJoinAsked.current = true;
+        setSignedIn(true);
+        joinAsStudent();
+      }}
+    />
+  );
+
   if (signedIn) {
     return (
       <Shell title={title}>
-        {notEnrolled ? (
+        {notEnrolled && data.roster ? (
+          // Signed in to another class on this phone: the QR code's name
+          // list lets the right student sign in here.
+          <>
+            <p
+              role="alert"
+              className="pt-2 text-center text-sm font-bold text-error-color"
+            >
+              {t.notEnrolled(lang)}
+            </p>
+            {signInWithRoster(data.roster)}
+          </>
+        ) : notEnrolled ? (
           <Message
             tone="error"
             text={t.notEnrolled(lang)}
@@ -325,17 +349,7 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
 
   if (data.roster) {
     return (
-      <Shell title={title}>
-        <RosterSignIn
-          roster={data.roster}
-          lang={lang}
-          onSignedIn={() => {
-            autoJoinAsked.current = true;
-            setSignedIn(true);
-            joinAsStudent();
-          }}
-        />
-      </Shell>
+      <Shell title={title}>{signInWithRoster(data.roster)}</Shell>
     );
   }
 

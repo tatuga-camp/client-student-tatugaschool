@@ -14,7 +14,9 @@ export type LivePlayerStatus =
   | "live"
   | "reconnecting"
   | "kicked"
-  | "gone";
+  | "gone"
+  /** The first connection kept failing: the screen offers Retry. */
+  | "unreachable";
 
 type ServerToClient = {
   state: (state: LiveState) => void;
@@ -49,6 +51,10 @@ const ACK_TIMEOUT_MS = 10_000;
 // without a `state` in between before the game counts as gone.
 const MAX_SERVER_DROPS = 3;
 
+// Handshake failures before the first connect, before the phone stops
+// trying and offers Retry (server down, or the origin check refusing us).
+export const MAX_FIRST_CONNECT_ERRORS = 5;
+
 function socketUrl(): string {
   const base = (process.env.NEXT_PUBLIC_SERVER_URL ?? "").replace(/\/+$/, "");
   return `${base}/live-quiz`;
@@ -73,6 +79,8 @@ export function useLiveQuizPlayer(ticket: string | null): {
   final: LiveFinal | null;
   offset: number;
   answer(a: LiveAnswer): Promise<LiveAnswerAck>;
+  /** After "unreachable": try to connect again. */
+  retry(): void;
 } {
   const [status, setStatus] = useState<LivePlayerStatus>("connecting");
   const [state, setState] = useState<LiveState | null>(null);
@@ -83,6 +91,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
   const socketRef = useRef<PlayerSocket | null>(null);
   const pendingRef = useRef<Pending | null>(null);
+  const retryRef = useRef<() => void>(() => {});
   // Set once the connection is over for good (or there is none): an answer
   // tapped after that settles at once, as nothing will ever acknowledge it.
   const endedRef = useRef<"phase" | "kicked" | null>(null);
@@ -139,6 +148,14 @@ export function useLiveQuizPlayer(ticket: string | null): {
     let connectedOnce = false;
     let kicked = false;
     let serverDrops = 0;
+    let firstConnectErrors = 0;
+
+    retryRef.current = () => {
+      if (connectedOnce || socket.active) return;
+      firstConnectErrors = 0;
+      setStatus("connecting");
+      socket.connect();
+    };
 
     // The connection is over for good: nothing will acknowledge the answer.
     const settleGone = () => {
@@ -158,6 +175,12 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
     socket.on("connect_error", () => {
       if (socket.active) {
+        if (!connectedOnce && ++firstConnectErrors >= MAX_FIRST_CONNECT_ERRORS) {
+          // Never got in: stop trying and let the student retry by hand.
+          socket.disconnect();
+          setStatus("unreachable");
+          return;
+        }
         setStatus(connectedOnce ? "reconnecting" : "connecting");
       } else {
         // The server refused the ticket: the game ended or never existed.
@@ -210,6 +233,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     });
 
     return () => {
+      retryRef.current = () => {};
       socket.removeAllListeners();
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
@@ -247,5 +271,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     [send, settle],
   );
 
-  return { status, state, you, reveal, final, offset, answer };
+  const retry = useCallback(() => retryRef.current(), []);
+
+  return { status, state, you, reveal, final, offset, answer, retry };
 }

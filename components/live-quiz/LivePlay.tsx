@@ -1,6 +1,7 @@
 // Keep the react-query barrel first: it loads services/auth before
 // services/apiService (see pages/live/[key].tsx).
 import { useGetLanguage } from "../../react-query";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LuVolume2, LuVolumeX } from "react-icons/lu";
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -104,7 +105,9 @@ function Header({
       )}
       {inQuestion && state.phase === "open" && seconds !== null ? (
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${pill}`}
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${pill} ${
+            seconds <= 3 ? "lq-pulse" : ""
+          }`}
         >
           {t.secondsLeft(lang, seconds)}
         </span>
@@ -151,29 +154,34 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer } = player;
+  const { status, state, you, reveal, final, offset, answer, retry } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
 
-  // Phone sounds. A signed-in student joins without tapping, so the first
-  // touch anywhere on the play screen unlocks the audio (iPhone needs it).
+  // Phone sounds. A signed-in student joins without tapping, so touches on
+  // the play screen unlock the audio (iPhone needs it). Only the end of a
+  // touch counts as a user activation on iPhone (pointerdown does not), and
+  // the listeners stay until the audio is really running.
   const sound = usePhoneSound();
-  const { play, unlock, muted, setMuted } = sound;
+  const { play, unlock, running, muted, setMuted } = sound;
   useEffect(() => {
     const opts = { capture: true } as const;
-    const once = () => {
+    const events = ["pointerup", "touchend", "click", "keydown"] as const;
+    const stop = () => {
+      for (const e of events) document.removeEventListener(e, onGesture, opts);
+    };
+    function onGesture() {
+      if (running()) {
+        stop();
+        return;
+      }
       unlock();
-      document.removeEventListener("pointerdown", once, opts);
-      document.removeEventListener("keydown", once, opts);
-    };
-    document.addEventListener("pointerdown", once, opts);
-    document.addEventListener("keydown", once, opts);
-    return () => {
-      document.removeEventListener("pointerdown", once, opts);
-      document.removeEventListener("keydown", once, opts);
-    };
-  }, [unlock]);
+      if (running()) stop();
+    }
+    for (const e of events) document.addEventListener(e, onGesture, opts);
+    return stop;
+  }, [unlock, running]);
 
   // A stored ticket the server no longer takes (the game ended in another
   // visit): drop it and go back to joining. A ticket issued in this visit
@@ -189,6 +197,17 @@ export function LivePlay({
 
   const phase = state?.phase ?? null;
   const questionIndex = state?.questionIndex ?? -1;
+
+  // The first state this screen saw. A reload during a reveal shows the
+  // result again without playing its sound a second time.
+  const firstSeen = useRef<{ phase: LiveState["phase"]; questionIndex: number } | null>(null);
+  if (state && !firstSeen.current) {
+    firstSeen.current = { phase: state.phase, questionIndex: state.questionIndex };
+  }
+  const resultHeardBefore =
+    firstSeen.current !== null &&
+    firstSeen.current.questionIndex === questionIndex &&
+    (firstSeen.current.phase === "reveal" || firstSeen.current.phase === "board");
   const now = useNow(phase === "open", 250);
   const seconds = state ? secondsLeft(state.deadlineAt, now, offset) : null;
 
@@ -248,7 +267,19 @@ export function LivePlay({
     );
   } else if (!state || !you) {
     body =
-      status === "gone" ? (
+      status === "unreachable" ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+          <p role="alert" className="text-base font-bold text-error-color">
+            {t.loadFailed(lang)}
+          </p>
+          <button type="button" onClick={retry} className="chunky-btn">
+            {t.retry(lang)}
+          </button>
+          <Link href="/welcome" className="chunky-btn chunky-btn-secondary">
+            {t.backToStart(lang)}
+          </Link>
+        </div>
+      ) : status === "gone" ? (
         <Message text={t.gone(lang)} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
@@ -318,15 +349,36 @@ export function LivePlay({
         />
       );
     }
+  } else if (
+    phase === "reveal" &&
+    you.last?.questionIndex !== questionIndex &&
+    (you.answeredCurrent || draft.outcome === "sent")
+  ) {
+    // The new `state` came before this player's `you`: hold the sent screen
+    // until the result for this question arrives.
+    body = (
+      <PlaySent
+        sent
+        sending={false}
+        open={false}
+        question={state.question}
+        picked={draft.picked}
+        blanks={draft.blanks}
+        lang={lang}
+      />
+    );
   } else {
     // reveal, board
-    body = <PlayResult
+    body = (
+      <PlayResult
         state={state}
         you={you}
         reveal={reveal}
         play={play}
+        quiet={resultHeardBefore}
         lang={lang}
-      />;
+      />
+    );
   }
 
   return (
