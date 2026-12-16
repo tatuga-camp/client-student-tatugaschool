@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { JoinFailed } from "./LiveJoin";
+import { JoinFailed, noRosterMessage } from "./LiveJoin";
 
 const noop = () => {};
 const liveKey = { code: "123456" };
@@ -51,4 +51,14 @@ test("JoinFailed: the guest line reads in Thai", () => {
   );
   assert.match(html, /เล่นแบบผู้เยี่ยมชม/);
   assert.match(html, /ตั้งชื่อเล่นของคุณ/);
+});
+
+test("noRosterMessage: a scanned QR code does not ask the student to scan again", () => {
+  const token = { token: "0123456789abcdef0123456789abcdef" };
+  assert.equal(
+    noRosterMessage(token, "en"),
+    "Sign in to your class first, then scan the QR code again",
+  );
+  assert.doesNotMatch(noRosterMessage(token, "th"), /^สแกน/);
+  assert.match(noRosterMessage({ code: "123456" }, "en"), /^Scan the QR code/);
 });

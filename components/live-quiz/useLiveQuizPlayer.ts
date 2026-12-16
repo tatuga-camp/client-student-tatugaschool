@@ -94,6 +94,12 @@ export function useLiveQuizPlayer(ticket: string | null): {
   answer(a: LiveAnswer): Promise<LiveAnswerAck>;
   /** After "unreachable": try to connect again. */
   retry(): void;
+  /**
+   * The server dropped this ticket's socket before any state arrived: most
+   * likely a game that has ended. The hook still retries; a screen holding
+   * a ticket from an earlier visit can give up at once instead.
+   */
+  droppedBeforeState: boolean;
 } {
   const [status, setStatus] = useState<LivePlayerStatus>("connecting");
   const [state, setState] = useState<LiveState | null>(null);
@@ -101,6 +107,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
   const [reveal, setReveal] = useState<LiveReveal | null>(null);
   const [final, setFinal] = useState<LiveFinal | null>(null);
   const [offset, setOffset] = useState(0);
+  const [droppedBeforeState, setDroppedBeforeState] = useState(false);
 
   const socketRef = useRef<PlayerSocket | null>(null);
   const pendingRef = useRef<Pending | null>(null);
@@ -150,6 +157,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     setYou(null);
     setReveal(null);
     setFinal(null);
+    setDroppedBeforeState(false);
     endedRef.current = ticket ? null : "phase";
     if (!ticket) return;
 
@@ -162,6 +170,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     let kicked = false;
     let serverDrops = 0;
     let firstConnectErrors = 0;
+    let gotState = false;
     let dropTimer: ReturnType<typeof setTimeout> | null = null;
     const clearDropTimer = () => {
       if (dropTimer) clearTimeout(dropTimer);
@@ -229,6 +238,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
         setStatus("reconnecting");
         return;
       }
+      if (reason === "io server disconnect" && !gotState) setDroppedBeforeState(true);
       if (reason === "io server disconnect" && serverDrops < MAX_SERVER_DROPS) {
         // A server instance going away (another one takes the ticket), the
         // gateway refusing the ticket after accepting the socket, or this
@@ -254,6 +264,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     socket.on("state", (next) => {
       if (next.seq < lastSeq) return;
       lastSeq = next.seq;
+      gotState = true;
       setOffset(next.serverNow - Date.now());
       setState(next);
       const pending = pendingRef.current;
@@ -318,5 +329,5 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
   const retry = useCallback(() => retryRef.current(), []);
 
-  return { status, state, you, reveal, final, offset, answer, retry };
+  return { status, state, you, reveal, final, offset, answer, retry, droppedBeforeState };
 }

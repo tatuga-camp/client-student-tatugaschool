@@ -35,3 +35,7 @@ test("isFrameExcluded skips the live quiz page", () => {
   assert.equal(isFrameExcluded("/live/[key]"), true);
   assert.equal(isFrameExcluded("/live/abc"), true);
 });
+
+test("/live with no code is a framed form, not the full-screen game", () => {
+  assert.equal(isFrameExcluded("/live"), false);
+});

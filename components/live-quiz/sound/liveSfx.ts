@@ -1,7 +1,9 @@
 // The phone's own sounds for a live quiz: synthesized with Web Audio (no
 // files), the same notes as the teacher's screen. No music on phones.
 
-export type PhoneSound = "tap" | "right" | "wrong" | "go";
+// Only this phone's own tap and result sounds (design 13): the class-wide
+// "go" as a question opens plays on the teacher's screen alone.
+export type PhoneSound = "tap" | "right" | "wrong";
 
 /** The slice of AudioContext this file uses (so a test can fake it). */
 type ParamLike = {
@@ -82,10 +84,6 @@ export function createPhoneSfx(makeContext: () => ContextLike | null = browserCo
     right: () =>
       [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, "triangle", 0.35, i * 0.07)),
     wrong: () => tone(220, 0.45, "sine", 0.5, 0, 150),
-    go: () => {
-      tone(990, 0.3, "square", 0.25);
-      tone(1320, 0.3, "sine", 0.3, 0.05);
-    },
   };
 
   return {

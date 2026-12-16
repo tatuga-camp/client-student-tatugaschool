@@ -155,7 +155,7 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry } = player;
+  const { status, state, you, reveal, final, offset, answer, retry, droppedBeforeState } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
@@ -185,12 +185,14 @@ export function LivePlay({
   }, [unlock, running]);
 
   // A stored ticket the server no longer takes (the game ended in another
-  // visit): drop it and go back to joining. A ticket issued in this visit
+  // visit): drop it and go back to joining. A stored ticket the server drops
+  // before sending any state is given up at once, not after the three
+  // paced retries (about 6 s of "Connecting…"). A ticket issued in this visit
   // that is refused waits for a Retry tap instead, so a socket that keeps
   // refusing can never loop join -> refuse -> join on its own.
   useEffect(() => {
-    if (refused && fromStorage) onDropTicket();
-  }, [refused, fromStorage, onDropTicket]);
+    if (fromStorage && (refused || droppedBeforeState)) onDropTicket();
+  }, [refused, droppedBeforeState, fromStorage, onDropTicket]);
 
   useEffect(() => {
     if (status === "kicked") onKicked();
@@ -213,7 +215,8 @@ export function LivePlay({
   const seconds = state ? secondsLeft(state.deadlineAt, now, offset) : null;
 
   // The yellow band sweeps across when the phase changes (not on first
-  // load), and the "go" note plays as a question opens.
+  // load). No sound here: phones play only their own tap and result sounds
+  // (design 13), so the class does not beep together as a question opens.
   const prevPhase = useRef<LiveState["phase"] | null>(null);
   const [wipe, setWipe] = useState(0);
   useEffect(() => {
@@ -221,8 +224,7 @@ export function LivePlay({
     prevPhase.current = phase;
     if (before === null || phase === null || before === phase) return;
     setWipe((n) => n + 1);
-    if (phase === "open") play("go");
-  }, [phase, play]);
+  }, [phase]);
 
   // The latest state, for an acknowledgement that lands after a re-render.
   const latest = useRef(state);

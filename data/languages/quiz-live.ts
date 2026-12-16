@@ -64,6 +64,11 @@ export const quizLiveLanguage = {
     language === "th"
       ? "สแกนคิวอาร์โค้ดบนจอของครู หรือเข้าสู่ห้องเรียนของคุณก่อน"
       : "Scan the QR code on the teacher's screen, or sign in to your class first",
+  /** A class game opened from the QR code whose name list is hidden. */
+  signInThenScan: (language: Language) =>
+    language === "th"
+      ? "เข้าสู่ห้องเรียนของคุณก่อน แล้วสแกนคิวอาร์โค้ดอีกครั้ง"
+      : "Sign in to your class first, then scan the QR code again",
   signInToClass: (language: Language) =>
     language === "th" ? "เข้าสู่ห้องเรียน" : "Sign in to my class",
   pickYourName: (language: Language) =>

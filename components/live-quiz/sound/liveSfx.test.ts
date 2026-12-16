@@ -62,10 +62,8 @@ test("after unlock each sound plays its notes", () => {
   assert.equal(log.oscillators, 1);
   sfx.play("wrong");
   assert.equal(log.oscillators, 2);
-  sfx.play("go");
-  assert.equal(log.oscillators, 4);
   sfx.play("right");
-  assert.equal(log.oscillators, 8);
+  assert.equal(log.oscillators, 6);
 });
 
 test("muted creates no oscillator, unmuting brings sound back", () => {

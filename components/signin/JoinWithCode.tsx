@@ -132,8 +132,11 @@ export function JoinWithCode() {
   );
 }
 
-/** The second box: the 6-digit code a teacher's live quiz shows. */
-function JoinLiveQuiz() {
+/**
+ * The 6-digit code a teacher's live quiz shows: the second box on /welcome,
+ * and the whole of /live (`standalone`), the address the lobby screen gives.
+ */
+export function JoinLiveQuiz({ standalone = false }: { standalone?: boolean }) {
   const router = useRouter();
   const lang = useGetLanguage().data ?? "en";
   const [code, setCode] = useState("");
@@ -161,15 +164,21 @@ function JoinLiveQuiz() {
 
   return (
     <form
-      className="mt-6 border-t border-[#E3E8F0] pt-5"
+      className={standalone ? "" : "mt-6 border-t border-[#E3E8F0] pt-5"}
       onSubmit={(e) => {
         e.preventDefault();
         join();
       }}
     >
-      <h2 className="text-lg font-extrabold text-[#383767]">
-        {quizLiveLanguage.joinBoxTitle(lang)}
-      </h2>
+      {standalone ? (
+        <h1 className="text-2xl font-extrabold text-[#383767]">
+          {quizLiveLanguage.joinBoxTitle(lang)}
+        </h1>
+      ) : (
+        <h2 className="text-lg font-extrabold text-[#383767]">
+          {quizLiveLanguage.joinBoxTitle(lang)}
+        </h2>
+      )}
       <p className="mb-4 mt-1 text-sm text-[#7A80A0]">
         {quizLiveLanguage.joinBoxDescription(lang)}
       </p>

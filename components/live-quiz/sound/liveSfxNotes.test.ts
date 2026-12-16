@@ -60,7 +60,6 @@ function play(s: PhoneSound, opts?: Parameters<typeof recorder>[0]) {
 test("each sound uses the teacher's notes", () => {
   assert.deepEqual(play("tap").notes.map((n) => n.freq), [300]);
   assert.deepEqual(play("wrong").notes.map((n) => n.freq), [220]);
-  assert.deepEqual(play("go").notes.map((n) => n.freq), [990, 1320]);
   const right = play("right").notes;
   assert.deepEqual(right.map((n) => n.freq), [523, 659, 784, 1047]);
   assert.ok(right.every((n) => n.type === "triangle"));
@@ -88,7 +87,7 @@ test("a context factory that throws leaves the phone silent, not broken", () => 
 });
 
 test("a failing oscillator does not throw out of play", () => {
-  assert.doesNotThrow(() => play("go", { throwOnOsc: true }));
+  assert.doesNotThrow(() => play("right", { throwOnOsc: true }));
 });
 
 test("play resumes a context the phone suspended (lock screen)", () => {

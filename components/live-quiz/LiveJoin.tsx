@@ -362,7 +362,7 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
   return (
     <Shell title={title}>
       <Message
-        text={t.scanOrSignIn(lang)}
+        text={noRosterMessage(liveKey, lang)}
         action={
           <Link href="/welcome" className="chunky-btn">
             {t.signInToClass(lang)}
@@ -372,6 +372,16 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
       />
     </Shell>
   );
+}
+
+/**
+ * A class game with no name list for a student who is not signed in. From
+ * the QR code (a token) the student has already scanned, so the message
+ * asks them to sign in and scan again; from a typed code, scanning is the
+ * other way in.
+ */
+export function noRosterMessage(liveKey: LiveKey, lang: Language): string {
+  return "token" in liveKey ? t.signInThenScan(lang) : t.scanOrSignIn(lang);
 }
 
 /**

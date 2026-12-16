@@ -497,6 +497,29 @@ it("a server-side drop reconnects by hand after a growing pause, up to three sho
   h.unmount();
 });
 
+it("a server drop before any state is reported, so a stored ticket can be dropped at once", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.equal(h.result.current.droppedBeforeState, false);
+  s.serverConnect();
+  serverDrop(s);
+  assert.equal(h.result.current.droppedBeforeState, true);
+  // The hook itself still retries: only the screen decides to give up.
+  assert.equal(h.result.current.status, "reconnecting");
+  h.unmount();
+});
+
+it("a server drop after a state is not reported as a refusal", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  serverDrop(s);
+  assert.equal(h.result.current.droppedBeforeState, false);
+  assert.equal(h.result.current.status, "reconnecting");
+  h.unmount();
+});
+
 it("a state right after reconnecting does not reset the drop count (a capped tab stops)", () => {
   // A fourth tab of one player: each connect gets a state, then the server
   // pushes it out again when another tab takes the slot.
