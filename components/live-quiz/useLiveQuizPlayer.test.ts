@@ -477,3 +477,60 @@ it("an answer after the server drops us for good settles at once", async () => {
   assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
   h.unmount();
 });
+
+it("an ack that times out on a live connection settles as phase", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [2] });
+  assert.equal(s.emits.length, 1);
+  s.emits[0].ack(new Error("operation has timed out"));
+  assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
+  // A tap on the next question starts a fresh send.
+  const p2 = h.result.current.answer({ question: 1, choices: [0] });
+  assert.equal(s.emits.length, 2);
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p2, { ok: true });
+  h.unmount();
+});
+
+it("a late timeout from the first send does not settle the re-sent answer", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  const first = s.emits[0];
+  // The connection drops without failing the first ack (it times out later).
+  s.connected = false;
+  s.fire("disconnect", "transport close");
+  s.serverConnect();
+  assert.equal(s.emits.length, 2, "re-sent once on reconnect");
+  first.ack(new Error("operation has timed out"));
+  assert.equal(await peek(p), "pending", "the second send owns the answer");
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p, { ok: true });
+  h.unmount();
+});
+
+it("an ack for an answer that already settled changes nothing", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  s.fire("state", stateFor(1));
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  h.unmount();
+});
+
+it("unmounting settles a waiting answer and closes the socket", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  h.unmount();
+  assert.equal(s.active, false);
+  assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
+});
