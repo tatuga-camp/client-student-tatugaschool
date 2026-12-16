@@ -1,0 +1,296 @@
+// Keep the react-query barrel first: it loads services/auth before
+// services/apiService (see pages/live/[key].tsx).
+import { useGetLanguage } from "../../react-query";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import LoadingSpinner from "../common/LoadingSpinner";
+import { quizLiveLanguage as t } from "../../data/languages";
+import type { Language } from "../../interfaces";
+import type { LiveState } from "../../interfaces/LiveQuiz";
+import {
+  answerFor,
+  readyToSend,
+  secondsLeft,
+  toggleChoice,
+} from "./answerDraft";
+import { PlayFinal } from "./PlayFinal";
+import { PlayIntro } from "./PlayIntro";
+import { PlayQuestion } from "./PlayQuestion";
+import { PlayResult } from "./PlayResult";
+import { PlaySent } from "./PlaySent";
+import { PlayWaiting } from "./PlayWaiting";
+import { PlayWatch } from "./PlayWatch";
+import { ReconnectStrip } from "./ReconnectStrip";
+import { useLiveQuizPlayer } from "./useLiveQuizPlayer";
+import { useWakeLock } from "./useWakeLock";
+
+/** What this phone has picked or typed for one question, and how sending went. */
+type Draft = {
+  question: number;
+  picked: number[];
+  blanks: string[];
+  /** late: the server said too late, or the question moved on first. */
+  outcome: "idle" | "sending" | "sent" | "late" | "failed";
+};
+
+const emptyDraft = (question: number): Draft => ({
+  question,
+  picked: [],
+  blanks: [],
+  outcome: "idle",
+});
+
+// Phases drawn on the blue question background.
+const BLUE_PHASES = new Set<LiveState["phase"]>(["intro", "watch", "open", "closed"]);
+
+/** Ticks while `active`, for the timer. */
+function useNow(active: boolean, everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [active, everyMs]);
+  return now;
+}
+
+function Header({
+  state,
+  plain,
+  blue,
+  seconds,
+  lang,
+}: {
+  state: LiveState | null;
+  /** The game is over for this phone: title only. */
+  plain: boolean;
+  blue: boolean;
+  seconds: number | null;
+  lang: Language;
+}) {
+  const inQuestion =
+    !plain &&
+    state !== null &&
+    state.questionIndex >= 0 &&
+    state.phase !== "lobby" &&
+    state.phase !== "final" &&
+    state.phase !== "ended";
+  const pill = blue
+    ? "border border-white/25 bg-white/15 text-white"
+    : "bg-primary-color/10 text-primary-color";
+  return (
+    <div
+      className={`flex items-center justify-between gap-2 px-4 pb-2 pt-3 ${
+        blue ? "text-white" : ""
+      }`}
+    >
+      {inQuestion ? (
+        <b className="text-base tabular-nums">
+          {t.questionShort(lang, state.questionIndex + 1, state.questionCount)}
+        </b>
+      ) : (
+        <b className="min-w-0 truncate text-base">{state?.title || t.pageTitle(lang)}</b>
+      )}
+      {inQuestion && state.phase === "open" && seconds !== null ? (
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${pill}`}
+        >
+          {t.secondsLeft(lang, seconds)}
+        </span>
+      ) : inQuestion && state.phase === "watch" ? (
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${pill}`}>
+          {t.watchTag(lang)}
+        </span>
+      ) : !inQuestion ? (
+        <span className="shrink-0 rounded-md bg-primary-color/10 px-1.5 py-0.5 text-[11px] font-bold text-primary-color">
+          {t.liveTag(lang)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The game once joined: one screen per phase, driven by the teacher's
+ * screen through `state`. Keeps the phone awake while it plays.
+ */
+export function LivePlay({
+  ticket,
+  fromStorage,
+  onDropTicket,
+  onKicked,
+}: {
+  ticket: string;
+  /** Read back from sessionStorage, not issued in this visit. */
+  fromStorage: boolean;
+  /** Forget the ticket and go back to joining. */
+  onDropTicket: () => void;
+  onKicked: () => void;
+}) {
+  const lang = useGetLanguage().data ?? "en";
+  const player = useLiveQuizPlayer(ticket);
+  const { status, state, you, reveal, final, offset, answer } = player;
+  const refused = status === "gone" && !state;
+  const over = status === "kicked" || status === "gone";
+  useWakeLock(!over);
+
+  // A stored ticket the server no longer takes (the game ended in another
+  // visit): drop it and go back to joining. A ticket issued in this visit
+  // that is refused waits for a Retry tap instead, so a socket that keeps
+  // refusing can never loop join -> refuse -> join on its own.
+  useEffect(() => {
+    if (refused && fromStorage) onDropTicket();
+  }, [refused, fromStorage, onDropTicket]);
+
+  useEffect(() => {
+    if (status === "kicked") onKicked();
+  }, [status, onKicked]);
+
+  const phase = state?.phase ?? null;
+  const questionIndex = state?.questionIndex ?? -1;
+  const now = useNow(phase === "open", 250);
+  const seconds = state ? secondsLeft(state.deadlineAt, now, offset) : null;
+
+  const [stored, setDraft] = useState<Draft>(() => emptyDraft(-1));
+  const draft = stored.question === questionIndex ? stored : emptyDraft(questionIndex);
+
+  const send = useCallback(
+    (picked: number[], blanks: string[]) => {
+      const q = state?.question;
+      if (!q || state?.phase !== "open" || !readyToSend(q, picked, blanks)) return;
+      const index = state.questionIndex;
+      setDraft({ question: index, picked, blanks, outcome: "sending" });
+      answer(answerFor(q, picked, blanks)).then((ack) => {
+        setDraft((d) => {
+          if (d.question !== index) return d;
+          const outcome: Draft["outcome"] =
+            ack.ok || ack.reason === "duplicate"
+              ? "sent"
+              : ack.reason === "shape"
+                ? "failed"
+                : "late";
+          return { ...d, outcome };
+        });
+      });
+    },
+    [state, answer],
+  );
+
+  const blue = phase !== null && BLUE_PHASES.has(phase) && !over;
+
+  let body: ReactNode;
+  if (status === "kicked") {
+    body = <Message text={t.kicked(lang)} />;
+  } else if (refused && !fromStorage) {
+    body = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+        <p role="alert" className="text-base font-bold text-error-color">
+          {t.joinFailed(lang)}
+        </p>
+        <button type="button" onClick={onDropTicket} className="chunky-btn">
+          {t.retry(lang)}
+        </button>
+      </div>
+    );
+  } else if (!state || !you) {
+    body =
+      status === "gone" ? (
+        <Message text={t.gone(lang)} />
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+          <LoadingSpinner width="40px" />
+          <p className="text-sm text-icon-color/70">{t.connecting(lang)}</p>
+        </div>
+      );
+  } else if (phase === "final" || phase === "ended" || status === "gone") {
+    body =
+      final || phase === "final" ? (
+        <PlayFinal you={you} final={final} lang={lang} />
+      ) : (
+        <Message text={t.gone(lang)} />
+      );
+  } else if (phase === "lobby") {
+    body = <PlayWaiting state={state} you={you} lang={lang} />;
+  } else if (phase === "intro") {
+    body = <PlayIntro key={questionIndex} state={state} lang={lang} />;
+  } else if (phase === "watch") {
+    body = (
+      <PlayWatch
+        key={questionIndex}
+        attachment={state.question?.attachment ?? null}
+        lang={lang}
+      />
+    );
+  } else if (phase === "open" || phase === "closed") {
+    const q = state.question;
+    const sent = draft.outcome === "sent" || you.answeredCurrent;
+    if (phase === "open" && q && !sent && draft.outcome !== "late") {
+      body = (
+        <PlayQuestion
+          key={questionIndex}
+          state={state}
+          question={q}
+          now={now}
+          offset={offset}
+          draft={{
+            picked: draft.picked,
+            blanks: draft.blanks,
+            sending: draft.outcome === "sending",
+            failed: draft.outcome === "failed",
+          }}
+          ready={readyToSend(q, draft.picked, draft.blanks)}
+          onTap={(index) => {
+            if (q.type === "FILL_BLANK") return;
+            const picked = toggleChoice(q.type, draft.picked, index);
+            if (q.type === "SINGLE") send(picked, []);
+            else setDraft({ ...draft, picked, outcome: "idle" });
+          }}
+          onBlanks={(blanks) => setDraft({ ...draft, blanks, outcome: "idle" })}
+          onSend={() => send(draft.picked, draft.blanks)}
+          lang={lang}
+        />
+      );
+    } else {
+      body = (
+        <PlaySent
+          sent={sent}
+          open={phase === "open"}
+          question={q}
+          picked={draft.picked}
+          blanks={draft.blanks}
+          lang={lang}
+        />
+      );
+    }
+  } else {
+    // reveal, board
+    body = <PlayResult state={state} you={you} reveal={reveal} lang={lang} />;
+  }
+
+  return (
+    <div
+      className={`flex min-h-dvh w-full flex-col font-Anuphan text-icon-color ${
+        blue
+          ? "bg-gradient-to-br from-primary-color-focus to-primary-color"
+          : "bg-background-color"
+      }`}
+    >
+      <Header state={state} plain={over} blue={blue} seconds={seconds} lang={lang} />
+      <ReconnectStrip
+        status={status}
+        hostConnected={state?.hostConnected}
+        paused={state?.paused}
+        lang={lang}
+      />
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
+    </div>
+  );
+}
+
+function Message({ text }: { text: string }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-4 pb-6 text-center">
+      <p className="text-base font-bold">{text}</p>
+    </div>
+  );
+}

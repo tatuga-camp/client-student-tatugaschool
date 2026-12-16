@@ -96,4 +96,141 @@ export const quizLiveLanguage = {
       : n === 1
         ? "1 player"
         : `${n} players`,
+
+  // While playing: the strip under the header
+  waitingForTeacher: (language: Language) =>
+    language === "th" ? "กำลังรอครู…" : "Waiting for the teacher…",
+  paused: (language: Language) =>
+    language === "th" ? "ครูหยุดเกมไว้ชั่วคราว" : "The teacher paused the game",
+
+  // Get ready
+  questionOf: (language: Language, n: number, total: number) =>
+    language === "th" ? `ข้อที่ ${n} จาก ${total}` : `Question ${n} of ${total}`,
+  questionShort: (_language: Language, n: number, total: number) =>
+    `${n} / ${total}`,
+  getReady: (language: Language) =>
+    language === "th" ? "เตรียมตัว!" : "Get ready!",
+
+  // A video or sound clip
+  watchTag: (language: Language) => (language === "th" ? "ดูจอ" : "Watch"),
+  watchBigScreen: (language: Language) =>
+    language === "th" ? "ดูที่จอใหญ่" : "Watch the big screen",
+  answersAfterClip: (language: Language) =>
+    language === "th"
+      ? "คำตอบจะขึ้นที่นี่เมื่อคลิปจบ"
+      : "The answers show up here when the clip ends.",
+  playClip: (language: Language) =>
+    language === "th" ? "เล่นคลิปบนมือถือ" : "Play the clip on my phone",
+  mediaFailed: (language: Language) =>
+    language === "th" ? "เปิดไฟล์นี้ไม่ได้" : "This file could not be opened",
+
+  // A question
+  secondsLeft: (language: Language, s: number) =>
+    language === "th" ? `${s} วิ` : `${s} s`,
+  readOnBigScreen: (language: Language) =>
+    language === "th"
+      ? "อ่านคำถามบนจอใหญ่"
+      : "Read the question on the big screen",
+  pickAllThatApply: (language: Language) =>
+    language === "th"
+      ? "เลือกได้มากกว่าหนึ่งข้อ แล้วกดส่ง"
+      : "Pick every right answer, then Send",
+  typeYourAnswer: (language: Language) =>
+    language === "th"
+      ? "พิมพ์คำตอบ แล้วกดส่ง"
+      : "Type your answer, then Send",
+  choiceLabel: (language: Language, letter: string) =>
+    language === "th" ? `ตัวเลือก ${letter}` : `Choice ${letter}`,
+  blankLabel: (language: Language, n: number) =>
+    language === "th" ? `ช่องที่ ${n}` : `Blank ${n}`,
+  send: (language: Language) => (language === "th" ? "ส่ง" : "Send"),
+  sending: (language: Language) =>
+    language === "th" ? "กำลังส่ง…" : "Sending…",
+  sendFailed: (language: Language) =>
+    language === "th"
+      ? "ส่งคำตอบไม่สำเร็จ ลองอีกครั้ง"
+      : "Could not send that answer. Try again",
+  pictureAlt: (language: Language) =>
+    language === "th" ? "รูปของคำถาม" : "The question's picture",
+  tapToZoom: (language: Language) =>
+    language === "th" ? "แตะเพื่อขยาย" : "Tap to zoom",
+  openPdf: (language: Language) =>
+    language === "th" ? "เปิด PDF" : "Open the PDF",
+
+  // Sent, time's up
+  answerSent: (language: Language) =>
+    language === "th" ? "ส่งคำตอบแล้ว" : "Answer sent",
+  waitForOthers: (language: Language) =>
+    language === "th"
+      ? "รอเพื่อน ๆ ตอบให้ครบ"
+      : "Waiting for everyone else",
+  yourAnswer: (language: Language) =>
+    language === "th" ? "คำตอบของคุณ" : "Your answer",
+  timesUp: (language: Language) =>
+    language === "th" ? "หมดเวลา!" : "Time's up!",
+  noAnswerSent: (language: Language) =>
+    language === "th"
+      ? "ข้อนี้ไม่ได้ส่งคำตอบ"
+      : "No answer was sent for this one",
+
+  // The answer and the leaderboard
+  correct: (language: Language) => (language === "th" ? "ถูกต้อง" : "Correct"),
+  partlyCorrect: (language: Language) =>
+    language === "th" ? "ถูกบางส่วน" : "Partly right",
+  wrong: (language: Language) =>
+    language === "th" ? "ยังไม่ถูก" : "Not this time",
+  noAnswer: (language: Language) =>
+    language === "th" ? "ไม่ได้ตอบ" : "No answer",
+  pointsWon: (_language: Language, n: number) => `+ ${n.toLocaleString()}`,
+  pointsSplit: (language: Language, base: number, speed: number) =>
+    language === "th"
+      ? `คำตอบ ${base.toLocaleString()} · ความเร็ว ${speed.toLocaleString()}`
+      : `${base.toLocaleString()} for the answer · ${speed.toLocaleString()} for speed`,
+  theAnswer: (language: Language) =>
+    language === "th" ? "คำตอบที่ถูก" : "The answer",
+  youArePlace: (language: Language, place: number) =>
+    language === "th"
+      ? `คุณอยู่อันดับที่ ${place}`
+      : `You are ${ordinal(place)}`,
+  aheadOf: (language: Language, gap: number, name: string) =>
+    language === "th"
+      ? `นำ ${name} อยู่ ${gap.toLocaleString()} คะแนน`
+      : `${gap.toLocaleString()} ahead of ${name}`,
+  behind: (language: Language, gap: number, name: string) =>
+    language === "th"
+      ? `ตามหลัง ${name} อยู่ ${gap.toLocaleString()} คะแนน`
+      : `${gap.toLocaleString()} behind ${name}`,
+  points: (language: Language, n: number) =>
+    language === "th"
+      ? `${n.toLocaleString()} คะแนน`
+      : n === 1
+        ? "1 point"
+        : `${n.toLocaleString()} points`,
+
+  // The end
+  finalPlace: (language: Language, place: number) =>
+    language === "th"
+      ? `คุณได้อันดับที่ ${place}`
+      : `You finished ${ordinal(place)}`,
+  topPlayers: (language: Language) =>
+    language === "th" ? "อันดับสูงสุด" : "Top players",
+  thanksForPlaying: (language: Language) =>
+    language === "th" ? "ขอบคุณที่ร่วมเล่น!" : "Thanks for playing!",
+  close: (language: Language) => (language === "th" ? "ปิด" : "Close"),
 };
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
