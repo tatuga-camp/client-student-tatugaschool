@@ -18,6 +18,9 @@ import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
 import { PlaySent } from "./PlaySent";
 import { PlayWatch } from "./PlayWatch";
+import { PlayWaiting } from "./PlayWaiting";
+import { PlayIntro } from "./PlayIntro";
+import { PlayFinal } from "./PlayFinal";
 import { ReconnectStrip } from "./ReconnectStrip";
 
 const noop = () => {};
@@ -361,4 +364,108 @@ test("ReconnectStrip: ours first, then the teacher, then a pause, else nothing",
   assert.match(strip("live", false, true), /Waiting for the teacher/);
   assert.match(strip("live", true, true), /The teacher paused the game/);
   assert.equal(strip("live", true, false), "");
+});
+
+test("PlayResult: the leader with a player below reads ahead of them (storyboard)", () => {
+  // The client half of "You are 1st · 110 ahead of Beam": shown once the
+  // server sends the leader the player below.
+  const html = result(you({ place: 1, gapToNext: 110, nextName: "Beam" }));
+  assert.match(html, /You are 1st/);
+  assert.match(html, /110 ahead of Beam/);
+  assert.doesNotMatch(html, /behind/);
+  const th = renderToStaticMarkup(
+    h(PlayResult, {
+      state: state({ phase: "board" }),
+      you: you({ place: 1, gapToNext: 110, nextName: "บีม" }),
+      reveal: null,
+      play: noop,
+      lang: "th",
+    }),
+  );
+  assert.match(th, /คุณอยู่อันดับที่ 1/);
+  assert.match(th, /นำ บีม อยู่ 110 คะแนน/);
+});
+
+test("PlayResult: ordinals for 11th, 12th, 13th, 21st and 22nd", () => {
+  for (const [place, word] of [
+    [11, "11th"],
+    [12, "12th"],
+    [13, "13th"],
+    [21, "21st"],
+    [22, "22nd"],
+    [103, "103rd"],
+  ] as const) {
+    assert.match(result(you({ place })), new RegExp(`You are ${word}<`));
+  }
+});
+
+test("PlaySent: an ok ack that lands while Sending shows Answer sent; typed blanks are listed", () => {
+  const html = renderToStaticMarkup(
+    h(PlaySent, {
+      sent: true,
+      sending: true,
+      open: false,
+      question: question({ type: "FILL_BLANK", blankCount: 2, choices: [] }),
+      picked: [],
+      blanks: [" น้ำ ", "  "],
+      lang: "en",
+    }),
+  );
+  assert.match(html, /Answer sent/);
+  assert.doesNotMatch(html, /Sending…/);
+  assert.match(html, />น้ำ</);
+  // Closed: no "waiting for everyone else".
+  assert.doesNotMatch(html, /Waiting for everyone else/);
+});
+
+test("PlayWaiting: you're in with the name and the player count, in both languages", () => {
+  const en = renderToStaticMarkup(
+    h(PlayWaiting, { state: state({ phase: "lobby", questionIndex: -1, question: null, playerCount: 1 }), you: you(), lang: "en" }),
+  );
+  assert.match(en, /You&#x27;re in, Nida!/);
+  assert.match(en, /1 player</);
+  const th = renderToStaticMarkup(
+    h(PlayWaiting, { state: state({ phase: "lobby", questionIndex: -1, question: null }), you: you({ name: "ณัฐณิชา" }), lang: "th" }),
+  );
+  assert.match(th, /เข้าร่วมแล้ว ณัฐณิชา!/);
+  assert.match(th, /ผู้เล่น 18 คน/);
+});
+
+test("PlayIntro: question n of total and a count that starts at 3", () => {
+  const html = renderToStaticMarkup(h(PlayIntro, { state: state({ phase: "intro" }), lang: "en" }));
+  assert.match(html, /Question 4 of 12/);
+  assert.match(html, /Get ready!/);
+  assert.match(html, />3</);
+});
+
+test("PlayFinal: own place from the final standings, top three in place order", () => {
+  const standing = (playerId: string, place: number, gameScore: number) => ({
+    playerId,
+    name: `Player ${playerId}`,
+    photo: "",
+    gameScore,
+    place,
+    placeChange: 0,
+  });
+  const html = renderToStaticMarkup(
+    h(PlayFinal, {
+      you: you({ place: 9 }),
+      final: {
+        standings: [standing("x", 4, 100), standing("p1", 2, 5000), standing("y", 1, 6000), standing("z", 3, 4000)],
+        playedAll: true,
+        gradesSaved: true,
+      },
+      lang: "en",
+    }),
+  );
+  assert.match(html, /You finished 2nd/);
+  assert.match(html, /5,000 points/);
+  const order = ["Player y", "Player p1", "Player z"].map((n) => html.indexOf(n));
+  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2]);
+  assert.doesNotMatch(html, /Player x/);
+
+  // No final yet (phase final, event not in): falls back to `you`.
+  const early = renderToStaticMarkup(h(PlayFinal, { you: you({ place: 9 }), final: null, lang: "th" }));
+  assert.match(early, /คุณได้อันดับที่ 9/);
+  assert.doesNotMatch(early, /อันดับสูงสุด/);
 });
