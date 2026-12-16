@@ -8,6 +8,7 @@ import { quizLiveLanguage as t } from "../../data/languages";
 import type { Language } from "../../interfaces";
 import type { LiveState } from "../../interfaces/LiveQuiz";
 import {
+  ackOutcome,
   answerFor,
   readyToSend,
   secondsLeft,
@@ -30,7 +31,11 @@ type Draft = {
   question: number;
   picked: number[];
   blanks: string[];
-  /** late: the server said too late, or the question moved on first. */
+  /**
+   * late: the server said too late, or the question moved on first.
+   * failed: refused as malformed, or no acknowledgement came while the
+   * question is still open (Send is offered again).
+   */
   outcome: "idle" | "sending" | "sent" | "late" | "failed";
 };
 
@@ -199,6 +204,10 @@ export function LivePlay({
     if (phase === "open") play("go");
   }, [phase, play]);
 
+  // The latest state, for an acknowledgement that lands after a re-render.
+  const latest = useRef(state);
+  latest.current = state;
+
   const [stored, setDraft] = useState<Draft>(() => emptyDraft(-1));
   const draft = stored.question === questionIndex ? stored : emptyDraft(questionIndex);
 
@@ -212,13 +221,9 @@ export function LivePlay({
       answer(answerFor(q, picked, blanks)).then((ack) => {
         setDraft((d) => {
           if (d.question !== index) return d;
-          const outcome: Draft["outcome"] =
-            ack.ok || ack.reason === "duplicate"
-              ? "sent"
-              : ack.reason === "shape"
-                ? "failed"
-                : "late";
-          return { ...d, outcome };
+          const now = latest.current;
+          const stillOpen = now?.phase === "open" && now.questionIndex === index;
+          return { ...d, outcome: ackOutcome(ack, stillOpen) };
         });
       });
     },
@@ -304,6 +309,7 @@ export function LivePlay({
       body = (
         <PlaySent
           sent={sent}
+          sending={draft.outcome === "sending"}
           open={phase === "open"}
           question={q}
           picked={draft.picked}

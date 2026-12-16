@@ -3,6 +3,7 @@
 // React imports, so tests and any screen can load it.
 import type {
   LiveAnswer,
+  LiveAnswerAck,
   LiveLast,
   LiveQuestion,
 } from "../../interfaces/LiveQuiz";
@@ -20,7 +21,8 @@ export function toggleChoice(
 
 /**
  * Whether the draft can go to the server. SINGLE: one pick; MULTIPLE: at
- * least one; FILL_BLANK: every box non-empty after trim.
+ * least one; FILL_BLANK: every box non-empty after trim (no blanks: no box,
+ * always ready, as the server takes `blanks: []` then).
  */
 export function readyToSend(
   q: LiveQuestion,
@@ -28,7 +30,7 @@ export function readyToSend(
   blanks: string[],
 ): boolean {
   if (q.type === "FILL_BLANK") {
-    if (blanks.length < q.blankCount || q.blankCount < 1) return false;
+    if (blanks.length < q.blankCount) return false;
     return blanks.slice(0, q.blankCount).every((b) => b.trim() !== "");
   }
   const inRange = picked.every(
@@ -53,7 +55,22 @@ export function answerFor(
   return { question: q.index, choices: [...picked] };
 }
 
-export type ResultTone = "right" | "partial" | "wrong" | "none";
+/**
+ * How a settled answer reads on the phone. `stillOpen`: the same question is
+ * still open now. A `phase` ack then means the acknowledgement never came
+ * (timed out), not that time ran out, so the answer can be sent again.
+ */
+export function ackOutcome(
+  ack: LiveAnswerAck,
+  stillOpen: boolean,
+): "sent" | "failed" | "late" {
+  if (ack.ok || ack.reason === "duplicate") return "sent";
+  if (ack.reason === "shape") return "failed";
+  if (ack.reason === "phase" && stillOpen) return "failed";
+  return "late";
+}
+
+export type ResultTone ="right" | "partial" | "wrong" | "none";
 
 /** How the last answer went; `none` when the player did not answer. */
 export function resultTone(last: LiveLast | null): ResultTone {

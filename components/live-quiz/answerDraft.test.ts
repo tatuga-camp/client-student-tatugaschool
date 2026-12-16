@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { LiveLast, LiveQuestion } from "../../interfaces/LiveQuiz";
 import {
+  ackOutcome,
   answerFor,
   choiceColor,
   choiceLetter,
@@ -80,6 +81,31 @@ test("readyToSend: FILL_BLANK needs every box filled after trim", () => {
   assert.equal(readyToSend(q, [], ["Mercury", "   "]), false);
   assert.equal(readyToSend(q, [], ["Mercury"]), false);
   assert.equal(readyToSend(q, [], []), false);
+});
+
+test("readyToSend: FILL_BLANK with no blanks is ready, and sends no blanks", () => {
+  // The server takes blanks: [] when the question has no blanks
+  // (blankCount = blanks.length), and the phone draws no box for it.
+  const q = question("FILL_BLANK", { blankCount: 0 });
+  assert.equal(readyToSend(q, [], []), true);
+  assert.equal(readyToSend(q, [], ["abc"]), true);
+  assert.deepEqual(answerFor(q, [], ["abc"]), { question: 3, blanks: [] });
+});
+
+test("ackOutcome: ok and duplicate are sent; shape fails", () => {
+  assert.equal(ackOutcome({ ok: true }, false), "sent");
+  assert.equal(ackOutcome({ ok: false, reason: "duplicate" }, false), "sent");
+  assert.equal(ackOutcome({ ok: false, reason: "shape" }, true), "failed");
+  assert.equal(ackOutcome({ ok: false, reason: "shape" }, false), "failed");
+});
+
+test("ackOutcome: a phase ack while the question is still open can be sent again", () => {
+  // A timed-out ack settles as phase; the question is still open, so the
+  // phone must offer Send again, not show Time's up.
+  assert.equal(ackOutcome({ ok: false, reason: "phase" }, true), "failed");
+  assert.equal(ackOutcome({ ok: false, reason: "phase" }, false), "late");
+  assert.equal(ackOutcome({ ok: false, reason: "late" }, true), "late");
+  assert.equal(ackOutcome({ ok: false, reason: "kicked" }, true), "late");
 });
 
 test("resultTone: right, partial, wrong and none", () => {

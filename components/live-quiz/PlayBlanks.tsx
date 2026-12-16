@@ -63,7 +63,8 @@ export function PlayBlanks({
   const lift = useKeyboardLift();
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const sendRef = useRef<HTMLButtonElement>(null);
-  const count = Math.max(1, question.blankCount);
+  // No blanks: no box, and Send is ready (same rule as readyToSend).
+  const count = Math.max(0, question.blankCount);
 
   // With the keyboard up, keep the focused box and the Send button in view.
   useEffect(() => {

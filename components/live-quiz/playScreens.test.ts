@@ -12,6 +12,7 @@ import type {
   LiveState,
   LiveYou,
 } from "../../interfaces/LiveQuiz";
+import { PlayBlanks } from "./PlayBlanks";
 import { PlayChoices } from "./PlayChoices";
 import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
@@ -184,6 +185,25 @@ test("PlayQuestion: FILL_BLANK draws one 16 px box per blank, in both modes", ()
   }
 });
 
+test("PlayBlanks: a FILL_BLANK with no blanks draws no box and Send is ready", () => {
+  const q = question({ type: "FILL_BLANK", choices: [], blankCount: 0, buttonsOk: false });
+  const html = renderToStaticMarkup(
+    h(PlayBlanks, {
+      question: q,
+      blanks: [],
+      onChange: noop,
+      onSend: noop,
+      ready: true,
+      locked: false,
+      sending: false,
+      lang: "en",
+    }),
+  );
+  assert.equal(count(html, /<input/g), 0);
+  assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Send<\/button>/);
+  assert.match(html, />Send<\/button>/);
+});
+
 test("PlayQuestion: a failed send shows the retry line", () => {
   const html = renderQuestion(question(), "en", {
     picked: [],
@@ -249,6 +269,28 @@ test("PlaySent: sent shows the letters sent; not sent shows Time's up", () => {
   );
   assert.match(late, /Time&#x27;s up!/);
   assert.match(late, /No answer was sent for this one/);
+});
+
+test("PlaySent: an answer still on its way after the close reads Sending, not Time's up", () => {
+  const html = renderToStaticMarkup(
+    h(PlaySent, {
+      sent: false,
+      sending: true,
+      open: false,
+      question: question(),
+      picked: [1],
+      blanks: [],
+      lang: "en",
+    }),
+  );
+  assert.match(html, /Sending…/);
+  assert.doesNotMatch(html, /Time&#x27;s up!/);
+  assert.doesNotMatch(html, /No answer was sent for this one/);
+  const th = renderToStaticMarkup(
+    h(PlaySent, { sent: false, sending: true, open: false, question: question(), picked: [], blanks: [], lang: "th" }),
+  );
+  assert.match(th, /กำลังส่ง…/);
+  assert.doesNotMatch(th, /หมดเวลา/);
 });
 
 const result = (y: LiveYou, reveal: LiveReveal | null = null, phase: LiveState["phase"] = "reveal") =>
