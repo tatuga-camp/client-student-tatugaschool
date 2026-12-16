@@ -216,6 +216,7 @@ function stateFor(questionIndex: number, serverNow = Date.now()): LiveState {
     answeredCount: 0,
     paused: false,
     hostConnected: true,
+    waitingCount: 0,
   };
 }
 
