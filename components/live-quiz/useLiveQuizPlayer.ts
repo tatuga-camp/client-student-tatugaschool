@@ -83,6 +83,9 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
   const socketRef = useRef<PlayerSocket | null>(null);
   const pendingRef = useRef<Pending | null>(null);
+  // Set once the connection is over for good (or there is none): an answer
+  // tapped after that settles at once, as nothing will ever acknowledge it.
+  const endedRef = useRef<"phase" | "kicked" | null>(null);
 
   const settle = useCallback((pending: Pending, ack: LiveAnswerAck) => {
     if (pending.done) return;
@@ -125,6 +128,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     setYou(null);
     setReveal(null);
     setFinal(null);
+    endedRef.current = ticket ? null : "phase";
     if (!ticket) return;
 
     const socket: PlayerSocket = io(socketUrl(), {
@@ -138,6 +142,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
     // The connection is over for good: nothing will acknowledge the answer.
     const settleGone = () => {
+      endedRef.current ??= "phase";
       const pending = pendingRef.current;
       if (pending) settle(pending, { ok: false, reason: "phase" });
     };
@@ -163,6 +168,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
     socket.on("disconnect", (reason) => {
       if (kicked) {
+        endedRef.current = "kicked";
         setStatus("kicked");
         return;
       }
@@ -196,6 +202,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     socket.on("final", setFinal);
     socket.on("kicked", () => {
       kicked = true;
+      endedRef.current = "kicked";
       setStatus("kicked");
       const pending = pendingRef.current;
       if (pending) settle(pending, { ok: false, reason: "kicked" });
@@ -206,6 +213,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
       socket.removeAllListeners();
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
+      endedRef.current ??= "phase";
       const pending = pendingRef.current;
       if (pending) settle(pending, { ok: false, reason: "phase" });
     };
@@ -213,6 +221,9 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
   const answer = useCallback(
     (a: LiveAnswer): Promise<LiveAnswerAck> => {
+      if (endedRef.current) {
+        return Promise.resolve({ ok: false, reason: endedRef.current });
+      }
       const previous = pendingRef.current;
       // One answer per question: a second tap while the first is still on
       // its way waits for the same acknowledgement.

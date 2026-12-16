@@ -435,3 +435,45 @@ it("a new ticket closes the old socket and starts clean", () => {
   assert.equal(h.result.current.status, "connecting");
   h.unmount();
 });
+
+it("an answer after the game is gone settles at once as phase", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.active = false;
+  s.fire("connect_error", new Error("refused"));
+  assert.equal(h.result.current.status, "gone");
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
+  h.unmount();
+});
+
+it("an answer after a kick settles at once as kicked, and sends nothing", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("kicked", {});
+  const before = s.emits.length;
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  assert.deepEqual(await peek(p), { ok: false, reason: "kicked" });
+  assert.equal(s.emits.length, before);
+  h.unmount();
+});
+
+it("an answer after the server drops us for good settles at once", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  for (let i = 0; i < 3; i++) {
+    s.connected = false;
+    s.active = false;
+    s.fire("disconnect", "io server disconnect");
+    s.serverConnect();
+  }
+  s.connected = false;
+  s.active = false;
+  s.fire("disconnect", "io server disconnect");
+  assert.equal(h.result.current.status, "gone");
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
+  h.unmount();
+});
