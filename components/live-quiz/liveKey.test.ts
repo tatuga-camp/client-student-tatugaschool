@@ -5,6 +5,7 @@ import {
   createAutoJoinGate,
   kickedKey,
   markKicked,
+  nicknameHasLetter,
   nicknameLength,
   nicknameOk,
   readLiveKey,
@@ -125,4 +126,20 @@ test("browserToken is created once and kept in localStorage", () => {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
+});
+
+test("nicknameOk wants a letter or digit, like the server", () => {
+  assert.equal(nicknameOk("😀😀"), false);
+  assert.equal(nicknameOk("!!"), false);
+  assert.equal(nicknameOk("  ..  "), false);
+  assert.equal(nicknameOk("😀a"), true);
+  assert.equal(nicknameOk("๑๒"), true);
+  assert.equal(nicknameOk("42"), true);
+  assert.equal(nicknameHasLetter("นิดา"), true);
+  assert.equal(nicknameHasLetter("😀!"), false);
+});
+
+test("nicknameLength collapses inner spaces, like the server", () => {
+  assert.equal(nicknameLength("a     b"), 3);
+  assert.equal(nicknameOk("a" + " ".repeat(30) + "b"), true);
 });

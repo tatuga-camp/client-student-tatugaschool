@@ -47,6 +47,10 @@ export const quizLiveLanguage = {
     language === "th" ? "ชื่อเล่น" : "Nickname",
   nicknameRule: (language: Language, min: number, max: number) =>
     language === "th" ? `${min}–${max} ตัวอักษร` : `${min}–${max} characters`,
+  nicknameNeedsLetter: (language: Language) =>
+    language === "th"
+      ? "ใส่ตัวอักษรหรือตัวเลขอย่างน้อย 1 ตัว"
+      : "Use at least one letter or number",
 
   // A class game
   notEnrolled: (language: Language) =>
@@ -70,6 +74,10 @@ export const quizLiveLanguage = {
     language === "th"
       ? "เข้าร่วมไม่สำเร็จ ลองอีกครั้ง"
       : "Could not join. Try again",
+  gameFull: (language: Language) =>
+    language === "th"
+      ? "เกมนี้มีผู้เล่นเต็มแล้ว"
+      : "This game is full",
 
   // Connection
   connecting: (language: Language) =>

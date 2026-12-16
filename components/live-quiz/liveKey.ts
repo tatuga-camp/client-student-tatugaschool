@@ -122,12 +122,22 @@ export function createAutoJoinGate(gameKey: string): () => boolean {
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 20;
 
+/** The nickname as the server keeps it: trimmed, inner spaces collapsed. */
+function cleanNickname(nickname: string): string {
+  return nickname.trim().replace(/\s+/g, " ");
+}
+
 /** Nickname length in characters as a person counts them (emoji = 1). */
 export function nicknameLength(nickname: string): number {
-  return Array.from(nickname.trim()).length;
+  return Array.from(cleanNickname(nickname)).length;
+}
+
+/** The server also wants one letter or digit (any script): not just emoji. */
+export function nicknameHasLetter(nickname: string): boolean {
+  return /[\p{L}\p{N}]/u.test(nickname);
 }
 
 export function nicknameOk(nickname: string): boolean {
   const n = nicknameLength(nickname);
-  return n >= NICKNAME_MIN && n <= NICKNAME_MAX;
+  return n >= NICKNAME_MIN && n <= NICKNAME_MAX && nicknameHasLetter(nickname);
 }

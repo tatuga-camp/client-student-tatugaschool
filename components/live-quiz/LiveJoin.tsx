@@ -29,12 +29,14 @@ import { StudentAvatar } from "../signin/StudentAvatar";
 import { tintFor } from "../signin/mascotAvatars";
 import { LanguagePill } from "../signin/LanguagePill";
 import { unlockPhoneSound } from "./sound/usePhoneSound";
+import { joinErrorMessage } from "./joinError";
 import LoadingSpinner from "../common/LoadingSpinner";
 import {
   browserToken,
   NICKNAME_MAX,
   NICKNAME_MIN,
   nicknameLength,
+  nicknameHasLetter,
   nicknameOk,
 } from "./liveKey";
 
@@ -92,16 +94,6 @@ function isNotFound(error: unknown): boolean {
 
 function isNotEnrolled(error: unknown): boolean {
   return errorText(error).includes("LIVE_NOT_ENROLLED");
-}
-
-/** The server's own words for a refused join, or the generic line. */
-function joinErrorMessage(error: unknown, lang: Language): string {
-  const message = (error as { message?: unknown } | null)?.message;
-  if (typeof message === "string" && message) return message;
-  if (Array.isArray(message) && typeof message[0] === "string") {
-    return message[0];
-  }
-  return t.joinFailed(lang);
 }
 
 function Shell({
@@ -428,7 +420,11 @@ function NicknameForm({
       </label>
       <div className="mt-1 flex justify-between gap-2 text-xs">
         <p role="alert" className="font-semibold text-error-color">
-          {error ?? ""}
+          {error ??
+            (nicknameLength(nickname) >= NICKNAME_MIN &&
+            !nicknameHasLetter(nickname)
+              ? t.nicknameNeedsLetter(lang)
+              : "")}
         </p>
         <p
           className={`shrink-0 ${
