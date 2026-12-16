@@ -5,6 +5,8 @@ import {
   createAutoJoinGate,
   kickedKey,
   markKicked,
+  nicknameLength,
+  nicknameOk,
   readLiveKey,
   ticketKey,
   wasKicked,
@@ -30,6 +32,30 @@ test("readLiveKey refuses anything else", () => {
   assert.equal(readLiveKey("abc"), null);
   assert.equal(readLiveKey(TOKEN.slice(1)), null);
   assert.equal(readLiveKey(TOKEN.slice(0, 31) + "g"), null);
+});
+
+test("nicknameOk takes 2 to 20 characters after trimming", () => {
+  assert.equal(nicknameOk(""), false);
+  assert.equal(nicknameOk("a"), false);
+  assert.equal(nicknameOk("  a  "), false);
+  assert.equal(nicknameOk("ab"), true);
+  assert.equal(nicknameOk("a".repeat(20)), true);
+  assert.equal(nicknameOk("a".repeat(21)), false);
+  assert.equal(nicknameOk(" " + "a".repeat(20) + " "), true);
+});
+
+test("nicknameOk counts Thai and emoji by code point, like the server", () => {
+  assert.equal(nicknameLength("นิดา"), 4);
+  assert.equal(nicknameOk("นิดา"), true);
+  assert.equal(nicknameLength("😀"), 1);
+  assert.equal(nicknameOk("ก".repeat(20)), true);
+  assert.equal(nicknameOk("ก".repeat(21)), false);
+});
+
+test("readLiveKey reads a key with a non-breaking space or tab", () => {
+  assert.deepEqual(readLiveKey("482 913"), { code: "482913" });
+  assert.deepEqual(readLiveKey("482\t913"), { code: "482913" });
+  assert.equal(readLiveKey("482-913"), null);
 });
 
 test("ticketKey is one sessionStorage key per game key", () => {

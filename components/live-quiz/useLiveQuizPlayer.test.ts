@@ -1,0 +1,437 @@
+// useLiveQuizPlayer under a tiny hook runtime: no browser DOM and no server.
+// "react" and "socket.io-client" are swapped for fakes while the hook module
+// loads (tsx runs this file as CommonJS, so Module._load can be patched).
+import test, { beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import Module from "node:module";
+import type {
+  LiveAnswerAck,
+  LiveState,
+} from "../../interfaces/LiveQuiz";
+
+// ---------------------------------------------------------------- fake React
+
+type EffectSlot = { deps?: unknown[]; cleanup?: void | (() => void) };
+let slots: unknown[] = [];
+let cursor = 0;
+let queuedEffects: { index: number; run: () => void | (() => void) }[] = [];
+let rerender: (() => void) | null = null;
+let rendering = false;
+let dirty = false;
+
+function depsChanged(a?: unknown[], b?: unknown[]) {
+  if (!a || !b) return true;
+  return a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
+}
+
+const fakeReact = {
+  useState<T>(init: T | (() => T)) {
+    const i = cursor++;
+    if (!(i in slots)) {
+      slots[i] = {
+        value: typeof init === "function" ? (init as () => T)() : init,
+      };
+    }
+    const slot = slots[i] as { value: T };
+    const set = (next: T | ((p: T) => T)) => {
+      const value =
+        typeof next === "function" ? (next as (p: T) => T)(slot.value) : next;
+      if (Object.is(value, slot.value)) return;
+      slot.value = value;
+      if (rendering) dirty = true;
+      else rerender?.();
+    };
+    return [slot.value, set] as const;
+  },
+  useRef<T>(init: T) {
+    const i = cursor++;
+    if (!(i in slots)) slots[i] = { current: init };
+    return slots[i] as { current: T };
+  },
+  useCallback<T>(fn: T, deps: unknown[]) {
+    const i = cursor++;
+    const prev = slots[i] as { fn: T; deps: unknown[] } | undefined;
+    if (prev && !depsChanged(prev.deps, deps)) return prev.fn;
+    slots[i] = { fn, deps };
+    return fn;
+  },
+  useEffect(run: () => void | (() => void), deps?: unknown[]) {
+    const i = cursor++;
+    const prev = slots[i] as EffectSlot | undefined;
+    if (prev && !depsChanged(prev.deps, deps)) return;
+    slots[i] = { deps, cleanup: prev?.cleanup };
+    queuedEffects.push({ index: i, run });
+  },
+};
+
+function renderHook<T>(hook: () => T) {
+  const box = { current: undefined as unknown as T };
+  const render = () => {
+    do {
+      dirty = false;
+      rendering = true;
+      cursor = 0;
+      box.current = hook();
+      const effects = queuedEffects;
+      queuedEffects = [];
+      for (const { index, run } of effects) {
+        const slot = slots[index] as EffectSlot;
+        if (typeof slot.cleanup === "function") slot.cleanup();
+        slot.cleanup = run();
+      }
+      rendering = false;
+    } while (dirty);
+  };
+  rerender = render;
+  render();
+  return {
+    result: box,
+    unmount() {
+      for (const slot of slots) {
+        const s = slot as EffectSlot | undefined;
+        if (s && "cleanup" in s && typeof s.cleanup === "function") s.cleanup();
+      }
+      rerender = null;
+    },
+  };
+}
+
+// ------------------------------------------------------- fake socket.io-client
+
+type Ack = (err: Error | null, ack?: LiveAnswerAck) => void;
+
+class FakeSocket {
+  connected = false;
+  active = true;
+  handlers = new Map<string, ((...a: unknown[]) => void)[]>();
+  emits: { event: string; payload: unknown; ack: Ack }[] = [];
+  constructor(
+    public url: string,
+    public opts: { transports: string[]; auth: { ticket: string } },
+  ) {}
+  on(event: string, fn: (...a: unknown[]) => void) {
+    this.handlers.set(event, [...(this.handlers.get(event) ?? []), fn]);
+    return this;
+  }
+  fire(event: string, ...args: unknown[]) {
+    for (const fn of this.handlers.get(event) ?? []) fn(...args);
+  }
+  removeAllListeners() {
+    this.handlers.clear();
+    return this;
+  }
+  timeout(_ms: number) {
+    return {
+      emit: (event: string, payload: unknown, ack: Ack) => {
+        this.emits.push({ event, payload, ack });
+      },
+    };
+  }
+  connect() {
+    this.active = true;
+    return this;
+  }
+  disconnect() {
+    this.active = false;
+    if (this.connected) {
+      this.connected = false;
+      this.failAcks();
+      this.fire("disconnect", "io client disconnect");
+    }
+    return this;
+  }
+  // --- test controls
+  serverConnect() {
+    this.connected = true;
+    this.fire("connect");
+  }
+  /** socket.io v4.6+: acks waiting with a timeout get an error on close. */
+  failAcks() {
+    const waiting = this.emits.filter((e) => !(e as { done?: boolean }).done);
+    for (const e of waiting) {
+      (e as { done?: boolean }).done = true;
+      e.ack(new Error("socket has been disconnected"));
+    }
+  }
+  transportDrop() {
+    this.connected = false;
+    this.failAcks();
+    this.fire("disconnect", "transport close");
+  }
+  ackLast(ack: LiveAnswerAck) {
+    const e = this.emits[this.emits.length - 1] as {
+      ack: Ack;
+      done?: boolean;
+    };
+    e.done = true;
+    e.ack(null, ack);
+  }
+}
+
+let sockets: FakeSocket[] = [];
+const fakeIo = {
+  io(url: string, opts: FakeSocket["opts"]) {
+    const s = new FakeSocket(url, opts);
+    sockets.push(s);
+    return s;
+  },
+};
+
+// Load the hook with the fakes in place.
+const ModuleAny = Module as unknown as {
+  _load: (request: string, ...rest: unknown[]) => unknown;
+};
+const realLoad = ModuleAny._load;
+ModuleAny._load = function (request: string, ...rest: unknown[]) {
+  if (request === "react") return fakeReact;
+  if (request === "socket.io-client") return fakeIo;
+  return realLoad.call(this, request, ...rest);
+};
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { useLiveQuizPlayer } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
+ModuleAny._load = realLoad;
+
+// ------------------------------------------------------------------- helpers
+
+function stateFor(questionIndex: number, serverNow = Date.now()): LiveState {
+  return {
+    gameId: "g1",
+    title: "Quiz",
+    phase: "open",
+    settings: {
+      access: "SUBJECT",
+      questionOnPhones: true,
+      speedBonus: true,
+      sound: true,
+      secondsPerQuestion: 20,
+      style: "CLASSIC",
+    },
+    questionIndex,
+    questionCount: 3,
+    question: null,
+    openedAt: serverNow,
+    deadlineAt: serverNow + 20_000,
+    serverNow,
+    playerCount: 2,
+    answeredCount: 0,
+    paused: false,
+    hostConnected: true,
+  };
+}
+
+/** Resolves to the ack, or "pending" if the promise has not settled yet. */
+async function peek(p: Promise<LiveAnswerAck>) {
+  return Promise.race([
+    p,
+    new Promise<"pending">((r) => setImmediate(() => r("pending"))),
+  ]);
+}
+
+beforeEach(() => {
+  slots = [];
+  queuedEffects = [];
+  sockets = [];
+});
+
+// --------------------------------------------------------------------- tests
+
+// An answer that never settles must fail the test, not hang the run.
+const it = (name: string, fn: () => void | Promise<void>) =>
+  test(name, { timeout: 2_000 }, fn);
+
+it("no ticket: nothing connects", () => {
+  const h = renderHook(() => useLiveQuizPlayer(null));
+  assert.equal(sockets.length, 0);
+  assert.equal(h.result.current.status, "connecting");
+  h.unmount();
+});
+
+it("connects to /live-quiz over WebSocket only, with the ticket", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  assert.equal(sockets.length, 1);
+  assert.match(sockets[0].url, /\/live-quiz$/);
+  assert.deepEqual(sockets[0].opts.transports, ["websocket"]);
+  assert.deepEqual(sockets[0].opts.auth, { ticket: "T1" });
+  sockets[0].serverConnect();
+  assert.equal(h.result.current.status, "live");
+  h.unmount();
+});
+
+it("offset is server time minus phone time", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  sockets[0].serverConnect();
+  const serverNow = Date.now() + 5_000;
+  sockets[0].fire("state", stateFor(0, serverNow));
+  const off = h.result.current.offset;
+  assert.ok(off > 4_900 && off <= 5_000, `offset ${off}`);
+  assert.equal(h.result.current.state?.questionIndex, 0);
+  h.unmount();
+});
+
+it("an answer goes out once; the ack settles it", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  assert.equal(s.emits.length, 1);
+  assert.equal(s.emits[0].event, "answer");
+  assert.deepEqual(s.emits[0].payload, { question: 0, choices: [1] });
+  assert.equal(await peek(p), "pending");
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p, { ok: true });
+  h.unmount();
+});
+
+it("a second tap on the same question waits for the first ack", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p1 = h.result.current.answer({ question: 0, choices: [1] });
+  const p2 = h.result.current.answer({ question: 0, choices: [2] });
+  assert.equal(p1, p2);
+  assert.equal(s.emits.length, 1);
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p2, { ok: true });
+  h.unmount();
+});
+
+it("a dropped connection re-sends the answer once after reconnect, and the ack decides", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  const p = h.result.current.answer({ question: 0, choices: [3] });
+  assert.equal(s.emits.length, 1);
+
+  s.transportDrop();
+  assert.equal(h.result.current.status, "reconnecting");
+  assert.equal(await peek(p), "pending", "a drop alone must not settle it");
+
+  s.serverConnect();
+  assert.equal(h.result.current.status, "live");
+  assert.equal(s.emits.length, 2, "re-sent once on reconnect");
+  assert.deepEqual(s.emits[1].payload, { question: 0, choices: [3] });
+
+  // The first one did arrive: the server refuses the copy as a duplicate.
+  s.ackLast({ ok: false, reason: "duplicate" });
+  assert.deepEqual(await p, { ok: false, reason: "duplicate" });
+
+  // Another drop and reconnect sends nothing more.
+  s.transportDrop();
+  s.serverConnect();
+  assert.equal(s.emits.length, 2);
+  h.unmount();
+});
+
+it("only one re-send: a second drop with no ack settles as phase", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, blanks: ["ก"] });
+  s.transportDrop();
+  s.serverConnect();
+  assert.equal(s.emits.length, 2);
+  s.transportDrop();
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  s.serverConnect();
+  assert.equal(s.emits.length, 2);
+  h.unmount();
+});
+
+it("an answer tapped while offline goes out on reconnect", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.transportDrop();
+  const p = h.result.current.answer({ question: 1, choices: [0] });
+  assert.equal(s.emits.length, 0, "nothing is buffered by socket.io");
+  s.serverConnect();
+  assert.equal(s.emits.length, 1);
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p, { ok: true });
+  h.unmount();
+});
+
+it("a state for the next question settles a waiting answer as phase", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  s.fire("state", stateFor(0));
+  assert.equal(await peek(p), "pending", "same question keeps waiting");
+  s.fire("state", stateFor(1));
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  h.unmount();
+});
+
+it("kicked: status kicked, a waiting answer settles as kicked", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  s.fire("kicked", {});
+  assert.equal(h.result.current.status, "kicked");
+  assert.deepEqual(await p, { ok: false, reason: "kicked" });
+  assert.equal(s.active, false, "the socket is closed, no reconnect");
+  h.unmount();
+});
+
+it("a refused ticket (connect_error, not active) is gone and settles", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [0] });
+  s.transportDrop();
+  s.active = false;
+  s.fire("connect_error", new Error("LIVE_TICKET"));
+  assert.equal(h.result.current.status, "gone");
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  h.unmount();
+});
+
+it("a connect_error while socket.io retries is connecting, then reconnecting", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.fire("connect_error", new Error("xhr poll error"));
+  assert.equal(h.result.current.status, "connecting");
+  s.serverConnect();
+  s.transportDrop();
+  s.fire("connect_error", new Error("websocket error"));
+  assert.equal(h.result.current.status, "reconnecting");
+  h.unmount();
+});
+
+it("a server-side drop reconnects by hand, up to three times without a state", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  for (let i = 0; i < 3; i++) {
+    s.connected = false;
+    s.active = false;
+    s.fire("disconnect", "io server disconnect");
+    assert.equal(h.result.current.status, "reconnecting");
+    assert.equal(s.active, true, "socket.connect() was called");
+    s.serverConnect();
+  }
+  s.connected = false;
+  s.active = false;
+  s.fire("disconnect", "io server disconnect");
+  assert.equal(h.result.current.status, "gone");
+  h.unmount();
+});
+
+it("a new ticket closes the old socket and starts clean", () => {
+  let ticket = "T1";
+  const h = renderHook(() => useLiveQuizPlayer(ticket));
+  sockets[0].serverConnect();
+  sockets[0].fire("state", stateFor(0));
+  ticket = "T2";
+  rerender?.();
+  assert.equal(sockets.length, 2);
+  assert.equal(sockets[0].active, false);
+  assert.equal(h.result.current.state, null);
+  assert.equal(h.result.current.status, "connecting");
+  h.unmount();
+});
