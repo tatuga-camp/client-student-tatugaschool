@@ -28,7 +28,7 @@ export function PlayIntro({ state, lang }: { state: LiveState; lang: Language })
       <span
         key={count}
         aria-live="polite"
-        className="text-[96px] font-bold leading-none tabular-nums"
+        className="lq-pop text-[96px] font-bold leading-none tabular-nums"
       >
         {count}
       </span>

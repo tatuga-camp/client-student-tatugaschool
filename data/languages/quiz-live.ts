@@ -111,6 +111,10 @@ export const quizLiveLanguage = {
   getReady: (language: Language) =>
     language === "th" ? "เตรียมตัว!" : "Get ready!",
 
+  // Phone sound
+  muteSound: (language: Language) => (language === "th" ? "ปิดเสียง" : "Mute sound"),
+  unmuteSound: (language: Language) => (language === "th" ? "เปิดเสียง" : "Turn sound on"),
+
   // A video or sound clip
   watchTag: (language: Language) => (language === "th" ? "ดูจอ" : "Watch"),
   watchBigScreen: (language: Language) =>

@@ -23,7 +23,7 @@ export function PlaySent({ sent, open, question, picked, blanks, lang }: Props) 
   const showTyped = sent && question?.type === "FILL_BLANK" && typed.length > 0;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center text-white">
-      <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-4xl">
+      <span className={`${sent ? "lq-pop" : "lq-shake"} flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-4xl`}>
         {sent ? <LuCheck aria-hidden /> : <LuTimer aria-hidden />}
       </span>
       <b className="text-2xl">{sent ? t.answerSent(lang) : t.timesUp(lang)}</b>

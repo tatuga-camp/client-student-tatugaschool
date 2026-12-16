@@ -1,7 +1,8 @@
 // Keep the react-query barrel first: it loads services/auth before
 // services/apiService (see pages/live/[key].tsx).
 import { useGetLanguage } from "../../react-query";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { LuVolume2, LuVolumeX } from "react-icons/lu";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { quizLiveLanguage as t } from "../../data/languages";
 import type { Language } from "../../interfaces";
@@ -20,6 +21,7 @@ import { PlaySent } from "./PlaySent";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayWatch } from "./PlayWatch";
 import { ReconnectStrip } from "./ReconnectStrip";
+import { usePhoneSound } from "./sound/usePhoneSound";
 import { useLiveQuizPlayer } from "./useLiveQuizPlayer";
 import { useWakeLock } from "./useWakeLock";
 
@@ -59,6 +61,8 @@ function Header({
   plain,
   blue,
   seconds,
+  muted,
+  onMute,
   lang,
 }: {
   state: LiveState | null;
@@ -66,6 +70,8 @@ function Header({
   plain: boolean;
   blue: boolean;
   seconds: number | null;
+  muted: boolean;
+  onMute: (muted: boolean) => void;
   lang: Language;
 }) {
   const inQuestion =
@@ -106,6 +112,17 @@ function Header({
           {t.liveTag(lang)}
         </span>
       ) : null}
+      <button
+        type="button"
+        onClick={() => onMute(!muted)}
+        aria-label={muted ? t.unmuteSound(lang) : t.muteSound(lang)}
+        aria-pressed={muted}
+        className={`ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
+          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
+        }`}
+      >
+        {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
+      </button>
     </div>
   );
 }
@@ -134,6 +151,25 @@ export function LivePlay({
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
 
+  // Phone sounds. A signed-in student joins without tapping, so the first
+  // touch anywhere on the play screen unlocks the audio (iPhone needs it).
+  const sound = usePhoneSound();
+  const { play, unlock, muted, setMuted } = sound;
+  useEffect(() => {
+    const opts = { capture: true } as const;
+    const once = () => {
+      unlock();
+      document.removeEventListener("pointerdown", once, opts);
+      document.removeEventListener("keydown", once, opts);
+    };
+    document.addEventListener("pointerdown", once, opts);
+    document.addEventListener("keydown", once, opts);
+    return () => {
+      document.removeEventListener("pointerdown", once, opts);
+      document.removeEventListener("keydown", once, opts);
+    };
+  }, [unlock]);
+
   // A stored ticket the server no longer takes (the game ended in another
   // visit): drop it and go back to joining. A ticket issued in this visit
   // that is refused waits for a Retry tap instead, so a socket that keeps
@@ -151,6 +187,18 @@ export function LivePlay({
   const now = useNow(phase === "open", 250);
   const seconds = state ? secondsLeft(state.deadlineAt, now, offset) : null;
 
+  // The yellow band sweeps across when the phase changes (not on first
+  // load), and the "go" note plays as a question opens.
+  const prevPhase = useRef<LiveState["phase"] | null>(null);
+  const [wipe, setWipe] = useState(0);
+  useEffect(() => {
+    const before = prevPhase.current;
+    prevPhase.current = phase;
+    if (before === null || phase === null || before === phase) return;
+    setWipe((n) => n + 1);
+    if (phase === "open") play("go");
+  }, [phase, play]);
+
   const [stored, setDraft] = useState<Draft>(() => emptyDraft(-1));
   const draft = stored.question === questionIndex ? stored : emptyDraft(questionIndex);
 
@@ -159,6 +207,7 @@ export function LivePlay({
       const q = state?.question;
       if (!q || state?.phase !== "open" || !readyToSend(q, picked, blanks)) return;
       const index = state.questionIndex;
+      play("tap");
       setDraft({ question: index, picked, blanks, outcome: "sending" });
       answer(answerFor(q, picked, blanks)).then((ack) => {
         setDraft((d) => {
@@ -173,7 +222,7 @@ export function LivePlay({
         });
       });
     },
-    [state, answer],
+    [state, answer, play],
   );
 
   const blue = phase !== null && BLUE_PHASES.has(phase) && !over;
@@ -242,6 +291,7 @@ export function LivePlay({
           onTap={(index) => {
             if (q.type === "FILL_BLANK") return;
             const picked = toggleChoice(q.type, draft.picked, index);
+            if (q.type !== "SINGLE") play("tap");
             if (q.type === "SINGLE") send(picked, []);
             else setDraft({ ...draft, picked, outcome: "idle" });
           }}
@@ -264,24 +314,35 @@ export function LivePlay({
     }
   } else {
     // reveal, board
-    body = <PlayResult state={state} you={you} reveal={reveal} lang={lang} />;
+    body = <PlayResult
+        state={state}
+        you={you}
+        reveal={reveal}
+        play={play}
+        lang={lang}
+      />;
   }
 
   return (
     <div
-      className={`flex min-h-dvh w-full flex-col font-Anuphan text-icon-color ${
+      className={`relative flex min-h-dvh w-full flex-col overflow-x-hidden font-Anuphan text-icon-color ${
         blue
           ? "bg-gradient-to-br from-primary-color-focus to-primary-color"
           : "bg-background-color"
       }`}
     >
-      <Header state={state} plain={over} blue={blue} seconds={seconds} lang={lang} />
+      <Header state={state} plain={over} blue={blue} seconds={seconds}
+        muted={muted}
+        onMute={setMuted}
+        lang={lang}
+      />
       <ReconnectStrip
         status={status}
         hostConnected={state?.hostConnected}
         paused={state?.paused}
         lang={lang}
       />
+      {wipe > 0 && <div key={wipe} aria-hidden className="lq-wipe" />}
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
     </div>
   );

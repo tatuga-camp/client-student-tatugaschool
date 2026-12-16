@@ -169,7 +169,7 @@ export function PlayQuestion({
   return (
     <div className="flex flex-1 flex-col gap-3 px-4 pb-6 pt-1">
       {onPhone ? (
-        <div className="max-h-[35dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 py-3 text-center text-base font-bold text-icon-color">
+        <div className="lq-drop max-h-[35dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 py-3 text-center text-base font-bold text-icon-color">
           <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {question.prompt}
           </p>

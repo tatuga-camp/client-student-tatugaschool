@@ -28,6 +28,7 @@ import { PasswordSheet } from "../signin/PasswordSheet";
 import { StudentAvatar } from "../signin/StudentAvatar";
 import { tintFor } from "../signin/mascotAvatars";
 import { LanguagePill } from "../signin/LanguagePill";
+import { unlockPhoneSound } from "./sound/usePhoneSound";
 import LoadingSpinner from "../common/LoadingSpinner";
 import {
   browserToken,
@@ -186,6 +187,7 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
   }, [info.data]);
 
   const joinAsStudent = async () => {
+    unlockPhoneSound();
     setBusy(true);
     setWaitForTap(false);
     setJoinError(null);
@@ -376,6 +378,7 @@ function NicknameForm({
 
   const join = async () => {
     if (!ok || busy) return;
+    unlockPhoneSound();
     setBusy(true);
     setError(null);
     try {
@@ -474,6 +477,7 @@ function RosterSignIn({
 
   const handlePick = async (entry: RosterEntry) => {
     if (pendingId) return;
+    unlockPhoneSound();
     setPendingId(entry.id);
     setPickError(null);
     try {
@@ -495,6 +499,7 @@ function RosterSignIn({
 
   const handlePassword = async (password: string) => {
     if (!pwStudent || signIn.isPending) return;
+    unlockPhoneSound();
     try {
       await signIn.mutateAsync(
         signInRequest({ studentId: pwStudent.id }, password),

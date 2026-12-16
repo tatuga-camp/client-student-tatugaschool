@@ -43,8 +43,11 @@ export function PlayChoices({ question, picked, onTap, locked, lang }: Props) {
         onClick={() => {
           if (!locked) onTap(index);
         }}
-        style={{ backgroundColor: choiceColor(index) }}
-        className={`relative flex min-w-0 touch-manipulation select-none items-center gap-2.5 rounded-2xl border-b-4 border-black/20 text-left font-bold text-white transition [-webkit-tap-highlight-color:transparent] ${
+        style={{
+          backgroundColor: choiceColor(index),
+          animationDelay: `${index * 70}ms`,
+        }}
+        className={`lq-pop relative flex min-w-0 touch-manipulation select-none items-center gap-2.5 rounded-2xl border-b-4 border-black/20 text-left font-bold text-white transition [-webkit-tap-highlight-color:transparent] ${
           on ? "translate-y-0.5 border-b-[1px] ring-4 ring-white" : ""
         } ${faded ? "opacity-40" : ""} ${
           lettersOnly

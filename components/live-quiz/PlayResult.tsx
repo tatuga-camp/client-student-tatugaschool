@@ -1,8 +1,36 @@
+import { useEffect, useMemo, useRef } from "react";
 import type { Language } from "../../interfaces";
 import type { LiveReveal, LiveState, LiveYou } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { choiceColor, choiceLetter, resultTone, type ResultTone } from "./answerDraft";
 import { LiveAvatar } from "./LiveAvatar";
+import type { PhoneSound } from "./sound/liveSfx";
+
+const CONFETTI_COLORS = ["#FFCD1B", "#F04438", "#27AE60", "#FFFFFF", "#569DF8"];
+
+/** A one-shot burst of paper bits over the result (hidden for reduced motion). */
+function Confetti() {
+  const bits = useMemo(
+    () =>
+      Array.from({ length: 26 }, (_, i) => ({
+        left: Math.random() * 100,
+        delay: Math.random() * 0.4,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      })),
+    [],
+  );
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {bits.map((b, i) => (
+        <span
+          key={i}
+          className="lq-confetti"
+          style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, background: b.color }}
+        />
+      ))}
+    </div>
+  );
+}
 
 const TONE_TAG: Record<ResultTone, string> = {
   right: "bg-success-color/15 text-success-color",
@@ -68,11 +96,13 @@ export function PlayResult({
   state,
   you,
   reveal,
+  play,
   lang,
 }: {
   state: LiveState;
   you: LiveYou;
   reveal: LiveReveal | null;
+  play: (s: PhoneSound) => void;
   lang: Language;
 }) {
   // `last` may still describe an earlier question (no answer to this one).
@@ -80,6 +110,15 @@ export function PlayResult({
     you.last && you.last.questionIndex === state.questionIndex ? you.last : null;
   const tone = resultTone(last);
   const mood = tone === "right" || tone === "partial" ? "happy" : tone === "wrong" ? "sad" : undefined;
+  // One sound per question, when its result shows (not on a re-render).
+  const soundFor = useRef(-1);
+  useEffect(() => {
+    if (state.phase !== "reveal" || tone === "none") return;
+    if (soundFor.current === state.questionIndex) return;
+    soundFor.current = state.questionIndex;
+    play(tone === "wrong" ? "wrong" : "right");
+  }, [state.phase, state.questionIndex, tone, play]);
+  const celebrate = tone === "right" || tone === "partial";
   const thisReveal =
     reveal && reveal.questionIndex === state.questionIndex ? reveal : null;
   const gap =
@@ -90,17 +129,20 @@ export function PlayResult({
       : null;
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+    <div className="lq-rise relative flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+      {celebrate && state.phase === "reveal" && <Confetti />}
       <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${TONE_TAG[tone]}`}>
         {toneLabel(tone, lang)}
       </span>
-      <LiveAvatar
-        photo={you.photo}
-        name={you.name}
-        id={you.playerId}
-        size={96}
-        mood={mood}
-      />
+      <div className={tone === "wrong" ? "lq-shake" : "lq-pop"}>
+        <LiveAvatar
+          photo={you.photo}
+          name={you.name}
+          id={you.playerId}
+          size={96}
+          mood={mood}
+        />
+      </div>
       <b className={`text-3xl tabular-nums ${TONE_POINTS[tone]}`}>
         {t.pointsWon(lang, last?.gamePoints ?? 0)}
       </b>
