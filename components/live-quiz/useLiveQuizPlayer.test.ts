@@ -1,7 +1,7 @@
 // useLiveQuizPlayer under a tiny hook runtime: no browser DOM and no server.
 // "react" and "socket.io-client" are swapped for fakes while the hook module
 // loads (tsx runs this file as CommonJS, so Module._load can be patched).
-import test, { beforeEach } from "node:test";
+import test, { afterEach, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
 import type {
@@ -188,7 +188,7 @@ ModuleAny._load = function (request: string, ...rest: unknown[]) {
   return realLoad.call(this, request, ...rest);
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useLiveQuizPlayer } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
+const { useLiveQuizPlayer, SERVER_DROP_RETRY_MS } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
 ModuleAny._load = realLoad;
 
 // ------------------------------------------------------------------- helpers
@@ -232,6 +232,11 @@ beforeEach(() => {
   slots = [];
   queuedEffects = [];
   sockets = [];
+  mock.timers.enable({ apis: ["setTimeout"] });
+});
+
+afterEach(() => {
+  mock.timers.reset();
 });
 
 // --------------------------------------------------------------------- tests
@@ -434,7 +439,7 @@ it("connect_errors after a first connect never read as unreachable", () => {
   h.unmount();
 });
 
-it("a server-side drop reconnects by hand, up to three times without a state", () => {
+it("a server-side drop reconnects by hand after a pause, up to three times without a state", () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
   s.serverConnect();
@@ -443,6 +448,9 @@ it("a server-side drop reconnects by hand, up to three times without a state", (
     s.active = false;
     s.fire("disconnect", "io server disconnect");
     assert.equal(h.result.current.status, "reconnecting");
+    mock.timers.tick(SERVER_DROP_RETRY_MS - 1);
+    assert.equal(s.active, false, "no reconnect before the pause");
+    mock.timers.tick(1);
     assert.equal(s.active, true, "socket.connect() was called");
     s.serverConnect();
   }
@@ -451,6 +459,18 @@ it("a server-side drop reconnects by hand, up to three times without a state", (
   s.fire("disconnect", "io server disconnect");
   assert.equal(h.result.current.status, "gone");
   h.unmount();
+});
+
+it("unmounting during the pause after a server drop never reconnects", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.connected = false;
+  s.active = false;
+  s.fire("disconnect", "io server disconnect");
+  h.unmount();
+  mock.timers.tick(SERVER_DROP_RETRY_MS);
+  assert.equal(s.active, false);
 });
 
 it("a new ticket closes the old socket and starts clean", () => {
@@ -498,6 +518,7 @@ it("an answer after the server drops us for good settles at once", async () => {
     s.connected = false;
     s.active = false;
     s.fire("disconnect", "io server disconnect");
+    mock.timers.tick(SERVER_DROP_RETRY_MS);
     s.serverConnect();
   }
   s.connected = false;

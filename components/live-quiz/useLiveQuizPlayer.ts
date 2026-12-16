@@ -47,9 +47,15 @@ const MAX_SENDS = 2;
 // How long one send waits for the server's acknowledgement.
 const ACK_TIMEOUT_MS = 10_000;
 
-// A server that drops us on purpose (a redeploy can) gets this many tries
-// without a `state` in between before the game counts as gone.
+// A server that drops us on purpose gets this many tries without a `state` in
+// between before the game counts as gone. The gateway accepts every socket and
+// then drops one whose ticket it refuses (game ended, never existed), so a
+// refused ticket ends here too, not in connect_error.
 const MAX_SERVER_DROPS = 3;
+
+// Wait before reconnecting after the server dropped us (as the teacher's
+// useLiveQuizHost does), so a refused ticket is not retried in a burst.
+export const SERVER_DROP_RETRY_MS = 1000;
 
 // Handshake failures before the first connect, before the phone stops
 // trying and offers Retry (server down, or the origin check refusing us).
@@ -149,6 +155,11 @@ export function useLiveQuizPlayer(ticket: string | null): {
     let kicked = false;
     let serverDrops = 0;
     let firstConnectErrors = 0;
+    let dropTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearDropTimer = () => {
+      if (dropTimer) clearTimeout(dropTimer);
+      dropTimer = null;
+    };
 
     retryRef.current = () => {
       if (connectedOnce || socket.active) return;
@@ -183,7 +194,8 @@ export function useLiveQuizPlayer(ticket: string | null): {
         }
         setStatus(connectedOnce ? "reconnecting" : "connecting");
       } else {
-        // The server refused the ticket: the game ended or never existed.
+        // Only a handshake refusal by middleware lands here; the gateway has
+        // none today (a refused ticket arrives as "io server disconnect").
         setStatus(kicked ? "kicked" : "gone");
         settleGone();
       }
@@ -200,11 +212,17 @@ export function useLiveQuizPlayer(ticket: string | null): {
         return;
       }
       if (reason === "io server disconnect" && serverDrops < MAX_SERVER_DROPS) {
-        // A server instance going away can drop us on purpose; another one
-        // takes the ticket. A refusal lands in connect_error as "gone".
+        // Either a server instance going away (another one takes the ticket)
+        // or the gateway refusing the ticket after accepting the socket. Try
+        // again after a pause; MAX_SERVER_DROPS of these with no `state`
+        // between them means the game is gone.
         serverDrops += 1;
         setStatus("reconnecting");
-        socket.connect();
+        clearDropTimer();
+        dropTimer = setTimeout(() => {
+          dropTimer = null;
+          socket.connect();
+        }, SERVER_DROP_RETRY_MS);
         return;
       }
       if (reason !== "io client disconnect") setStatus("gone");
@@ -225,6 +243,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
     socket.on("final", setFinal);
     socket.on("kicked", () => {
       kicked = true;
+      clearDropTimer();
       endedRef.current = "kicked";
       setStatus("kicked");
       const pending = pendingRef.current;
@@ -234,6 +253,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
     return () => {
       retryRef.current = () => {};
+      clearDropTimer();
       socket.removeAllListeners();
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
