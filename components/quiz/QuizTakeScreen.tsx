@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { MdCheckCircle, MdCloudOff, MdSync } from "react-icons/md";
+import { MdCheckCircle, MdCloudOff, MdPause, MdSync } from "react-icons/md";
 import Swal from "../../utils/appSwal";
-import { quizLanguage } from "../../data/languages";
+import { quizLanguage, quizLiveLanguage } from "../../data/languages";
 import { useQuizAutosave } from "../../hook/useQuizAutosave";
 import { Language, QuizAnswerDraft, StudentQuizView } from "../../interfaces";
 import {
@@ -77,6 +77,15 @@ export default function QuizTakeScreen({
 
   const submit = async (force = false, quiet = false) => {
     const savedAll = await autosave.flush();
+    if (!savedAll && autosave.isLiveBlocked()) {
+      // The server refuses the submit too until the live game ends.
+      if (!quiet)
+        Swal.fire({
+          text: quizLiveLanguage.selfPacedSavePaused(language),
+          icon: "info",
+        });
+      return false;
+    }
     if (!savedAll && !force) {
       const answer = await Swal.fire({
         text: quizLanguage.submitAnyway(language),
@@ -142,6 +151,11 @@ export default function QuizTakeScreen({
     autosave.state === "saving" ? (
       <span className="flex items-center gap-1 text-icon-color/60">
         <MdSync className="animate-spin" /> {quizLanguage.saving(language)}
+      </span>
+    ) : autosave.state === "live" ? (
+      <span className="flex items-center gap-1 text-icon-color/70">
+        <MdPause className="text-warning-color" />{" "}
+        {quizLiveLanguage.selfPacedSaveBadge(language)}
       </span>
     ) : autosave.state === "error" ? (
       <span className="flex items-center gap-1 text-error-color">

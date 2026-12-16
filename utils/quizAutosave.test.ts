@@ -4,6 +4,7 @@ import {
   AutosaveState,
   autosaveBackoffMs,
   createAnswerAutosaver,
+  isQuizLiveRunningError,
 } from "./quizAutosave";
 
 /** Manual clock: timers only fire when the test advances time. */
@@ -262,4 +263,56 @@ test("dispose during a flush pause ends the flush instead of hanging it", async 
   saver.dispose();
   assert.equal(await done, false);
   assert.equal(clock.pendingTimers(), 0);
+});
+
+const liveRunning = () => ({
+  message: "QUIZ_LIVE_RUNNING",
+  error: "Conflict",
+  statusCode: 409,
+});
+
+test("isQuizLiveRunningError: the server's 409 QUIZ_LIVE_RUNNING only", () => {
+  assert.equal(isQuizLiveRunningError(liveRunning()), true);
+  assert.equal(isQuizLiveRunningError(new Error("QUIZ_LIVE_RUNNING")), true);
+  assert.equal(
+    isQuizLiveRunningError({ message: "QUIZ_LIVE_RUNNING", statusCode: 500 }),
+    false,
+  );
+  assert.equal(isQuizLiveRunningError({ message: "QUIZ_CLOSED", statusCode: 409 }), false);
+  assert.equal(isQuizLiveRunningError(undefined), false);
+});
+
+test("QUIZ_LIVE_RUNNING keeps the answer, says 'live' and saves it once the game ends", async () => {
+  const { clock, calls, saver, closed, last } = setup();
+  saver.queue("q1", "A");
+  await clock.advance(600);
+  calls[0].d.reject(liveRunning());
+  await settle();
+  assert.equal(last(), "live");
+  assert.deepEqual(closed, []);
+  assert.equal(saver.isLiveBlocked(), true);
+  await clock.advance(1000); // backoff retry
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].a, "A");
+  calls[1].d.reject(liveRunning());
+  await clock.advance(2000);
+  assert.equal(calls.length, 3);
+  calls[2].d.resolve(); // the live game ended
+  await settle();
+  assert.equal(last(), "saved");
+  assert.equal(saver.isLiveBlocked(), false);
+});
+
+test("flush stops waiting when every unsaved answer waits for the live game", async () => {
+  const { clock, calls, saver } = setup();
+  saver.queue("q1", "A");
+  const result = saver.flush(10_000);
+  await settle();
+  calls[0].d.reject(liveRunning());
+  await settle();
+  assert.equal(await result, false);
+  assert.equal(clock.now(), 0);
+  assert.equal(saver.isLiveBlocked(), true);
+  // The leftover keeps a retry armed.
+  assert.equal(clock.pendingTimers(), 1);
 });

@@ -228,6 +228,20 @@ export const quizLiveLanguage = {
     language === "th" ? "อันดับสูงสุด" : "Top players",
   thanksForPlaying: (language: Language) =>
     language === "th" ? "ขอบคุณที่ร่วมเล่น!" : "Thanks for playing!",
+
+  // The self-paced quiz while the teacher plays it live (server 409 QUIZ_LIVE_RUNNING)
+  selfPacedLiveRunning: (language: Language) =>
+    language === "th"
+      ? "ครูกำลังเล่นแบบทดสอบนี้แบบสดอยู่ เข้าร่วมด้วยรหัสบนจอของครู"
+      : "Your teacher is playing this quiz live. Join with the code on the teacher's screen",
+  selfPacedSavePaused: (language: Language) =>
+    language === "th"
+      ? "ครูกำลังเล่นแบบทดสอบนี้แบบสดอยู่ คำตอบของคุณยังอยู่ครบ และจะบันทึกต่อเมื่อเกมสดจบ"
+      : "Your teacher is playing this quiz live. Your answers are kept and saving resumes when the live game ends",
+  selfPacedSaveBadge: (language: Language) =>
+    language === "th"
+      ? "รอเกมสดจบจึงจะบันทึก"
+      : "Saving after the live game",
 };
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */

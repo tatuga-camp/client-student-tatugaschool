@@ -1,5 +1,18 @@
-export type AutosaveState = "idle" | "saving" | "saved" | "error";
+/** "live": the teacher is playing this quiz live, so the server refuses saves for now. */
+export type AutosaveState = "idle" | "saving" | "saved" | "error" | "live";
 export type AutosaveClosedReason = "QUIZ_CLOSED" | "QUIZ_NOT_STARTED";
+
+/** The server's 409 while a class live game of this quiz runs. */
+export const QUIZ_LIVE_RUNNING = "QUIZ_LIVE_RUNNING";
+
+export function isQuizLiveRunningError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { message?: unknown; statusCode?: unknown };
+  return (
+    e.message === QUIZ_LIVE_RUNNING &&
+    (e.statusCode === undefined || e.statusCode === 409)
+  );
+}
 
 export const AUTOSAVE_DEBOUNCE_MS = 600;
 export const AUTOSAVE_MAX_BACKOFF_MS = 30_000;
@@ -22,6 +35,8 @@ type TimerHandle = unknown;
  *   a stalled older request can never land after (and overwrite) a newer one.
  * - The state is "error" while any question's last save failed, even if other
  *   questions are saving fine.
+ * - A QUIZ_LIVE_RUNNING refusal keeps the answer pending and retries with
+ *   backoff (state "live"), so saving resumes once the live game ends.
  * - After `dispose()` nothing is sent, no retry is armed and no callback fires.
  */
 export function createAnswerAutosaver<A>(deps: {
@@ -39,6 +54,8 @@ export function createAnswerAutosaver<A>(deps: {
   const chains = new Map<string, Promise<void>>();
   const sending = new Set<string>();
   const failed = new Set<string>();
+  /** Refused because a live game of this quiz runs; kept and retried. */
+  const liveBlocked = new Set<string>();
   let closed = false;
   let disposed = false;
   let flushing = 0;
@@ -48,6 +65,7 @@ export function createAnswerAutosaver<A>(deps: {
   const emit = () => {
     if (disposed) return;
     if (failed.size > 0) deps.onState("error");
+    else if (liveBlocked.size > 0) deps.onState("live");
     else if (pending.size > 0 || sending.size > 0) deps.onState("saving");
     else deps.onState("saved");
   };
@@ -84,6 +102,7 @@ export function createAnswerAutosaver<A>(deps: {
       if (pending.get(questionId) === answer) pending.delete(questionId);
       attempts.delete(questionId);
       failed.delete(questionId);
+      liveBlocked.delete(questionId);
     } catch (error: any) {
       const message = error?.message;
       if (message === "QUIZ_CLOSED" || message === "QUIZ_NOT_STARTED") {
@@ -91,11 +110,18 @@ export function createAnswerAutosaver<A>(deps: {
         closed = true;
         pending.clear();
         failed.clear();
+        liveBlocked.clear();
         clearAllTimers();
         if (!wasStopped) deps.onClosed(message);
         return;
       }
-      failed.add(questionId);
+      if (isQuizLiveRunningError(error)) {
+        liveBlocked.add(questionId);
+        failed.delete(questionId);
+      } else {
+        liveBlocked.delete(questionId);
+        failed.add(questionId);
+      }
       const n = (attempts.get(questionId) ?? 0) + 1;
       attempts.set(questionId, n);
       // flush() runs its own retry loop and re-arms leftovers when it ends.
@@ -143,6 +169,11 @@ export function createAnswerAutosaver<A>(deps: {
     sleeps.clear();
   };
 
+  /** Every unsaved answer is waiting for a live game of this quiz to end. */
+  const isLiveBlocked = () =>
+    pending.size > 0 &&
+    [...pending.keys()].every((id) => liveBlocked.has(id) && !sending.has(id));
+
   /** Saves everything now. Resolves true when nothing is left unsaved. */
   const flush = async (timeoutMs = 10_000): Promise<boolean> => {
     flushing++;
@@ -153,6 +184,8 @@ export function createAnswerAutosaver<A>(deps: {
         const round = Promise.all([...pending.keys()].map((id) => save(id)));
         // A stalled request must not hold flush past its deadline.
         await Promise.race([round, sleep(Math.max(0, deadline - now()))]);
+        // The live game will not end within this flush: stop waiting.
+        if (isLiveBlocked()) break;
         if (pending.size > 0 && now() < deadline)
           await sleep(Math.min(AUTOSAVE_FLUSH_PAUSE_MS, deadline - now()));
       }
@@ -175,5 +208,5 @@ export function createAnswerAutosaver<A>(deps: {
     cancelSleeps();
   };
 
-  return { queue, flush, dispose };
+  return { queue, flush, dispose, isLiveBlocked };
 }
