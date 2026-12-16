@@ -2,7 +2,7 @@
    takes global CSS there). Classes are prefixed lq-. */
 
 @media (prefers-reduced-motion: no-preference) {
-  .lq-pop { animation: lq-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .lq-pop { animation: lq-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
   .lq-drop { animation: lq-drop 0.5s ease-out both; }
   .lq-rise { animation: lq-rise 0.4s ease-out both; }
   .lq-shake { animation: lq-shake 0.45s ease-in-out both; }
@@ -31,7 +31,7 @@
   .lq-pop,
   .lq-drop,
   .lq-rise,
-  .lq-shake { animation: lq-fade 150ms ease-out both; }
+  .lq-shake { animation: lq-fade 150ms ease-out backwards; }
   .lq-wipe,
   .lq-confetti { display: none; }
 }
