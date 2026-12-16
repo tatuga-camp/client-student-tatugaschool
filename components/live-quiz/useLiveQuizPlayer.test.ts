@@ -193,8 +193,13 @@ ModuleAny._load = realLoad;
 
 // ------------------------------------------------------------------- helpers
 
-function stateFor(questionIndex: number, serverNow = Date.now()): LiveState {
+function stateFor(
+  questionIndex: number,
+  serverNow = Date.now(),
+  seq = questionIndex + 1,
+): LiveState {
   return {
+    seq,
     gameId: "g1",
     title: "Quiz",
     phase: "open",
@@ -369,6 +374,34 @@ it("a state for the next question settles a waiting answer as phase", async () =
   assert.equal(await peek(p), "pending", "same question keeps waiting");
   s.fire("state", stateFor(1));
   assert.deepEqual(await p, { ok: false, reason: "phase" });
+  h.unmount();
+});
+
+it("a state with a lower seq than the last one shown is dropped; an equal seq is applied", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(1, Date.now(), 5));
+  // Read on another instance before the move, delivered after it.
+  s.fire("state", stateFor(0, Date.now(), 4));
+  assert.equal(h.result.current.state?.questionIndex, 1);
+  assert.equal(h.result.current.state?.seq, 5);
+  // Same seq (an answered-count update) is still shown.
+  s.fire("state", { ...stateFor(1, Date.now(), 5), answeredCount: 2 });
+  assert.equal(h.result.current.state?.answeredCount, 2);
+  h.unmount();
+});
+
+it("the seq guard starts again with a new ticket", () => {
+  let ticket = "T1";
+  const h = renderHook(() => useLiveQuizPlayer(ticket));
+  sockets[0].serverConnect();
+  sockets[0].fire("state", stateFor(2, Date.now(), 9));
+  ticket = "T2";
+  rerender?.();
+  sockets[1].serverConnect();
+  sockets[1].fire("state", stateFor(0, Date.now(), 1));
+  assert.equal(h.result.current.state?.seq, 1);
   h.unmount();
 });
 

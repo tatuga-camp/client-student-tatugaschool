@@ -248,7 +248,12 @@ export function useLiveQuizPlayer(ticket: string | null): {
       settleGone();
     });
 
+    // A state read on another server instance just before a phase move can
+    // arrive after the newer one: drop it (equal seq repeats the same phase).
+    let lastSeq = -Infinity;
     socket.on("state", (next) => {
+      if (next.seq < lastSeq) return;
+      lastSeq = next.seq;
       setOffset(next.serverNow - Date.now());
       setState(next);
       const pending = pendingRef.current;

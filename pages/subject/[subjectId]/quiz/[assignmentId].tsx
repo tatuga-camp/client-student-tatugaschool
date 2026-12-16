@@ -21,14 +21,9 @@ import QuizStartScreen from "../../../../components/quiz/QuizStartScreen";
 import QuizTakeScreen from "../../../../components/quiz/QuizTakeScreen";
 import TestModeShell from "../../../../components/quiz/TestModeShell";
 import ArchivedBanner from "../../../../components/subject/ArchivedBanner";
-import {
-  quizLanguage,
-  quizLiveLanguage,
-  subjectHomeLanguage,
-} from "../../../../data/languages";
+import { quizLanguage, subjectHomeLanguage } from "../../../../data/languages";
 import { ErrorMessages, Language } from "../../../../interfaces";
 import { errorSwalContent } from "../../../../utils/errorSwal";
-import { isQuizLiveRunningError } from "../../../../utils/quizAutosave";
 import { canStudentViewScoreOnceLoaded } from "../../../../utils/scoreVisibility";
 import {
   isSubjectArchived,
@@ -90,12 +85,7 @@ function StudentQuizPage({
   const submit = useSubmitQuiz();
 
   const fail = (error: unknown) =>
-    isQuizLiveRunningError(error)
-      ? Swal.fire({
-          text: quizLiveLanguage.selfPacedSavePaused(lang),
-          icon: "info",
-        })
-      : Swal.fire({ ...errorSwalContent(error), icon: "error" });
+    Swal.fire({ ...errorSwalContent(error), icon: "error" });
 
   const view = quiz.data;
   // An archived subject is closed to students: the server refuses its reads
@@ -130,19 +120,6 @@ function StudentQuizPage({
     );
   }
   if (quiz.isError && !quiz.isFetching && !view) {
-    if (isQuizLiveRunningError(quiz.error)) {
-      return (
-        <QuizPageMessage
-          text={quizLiveLanguage.selfPacedLiveRunning(lang)}
-          language={lang}
-          onRetry={() => void quiz.refetch()}
-          link={{
-            href: "/welcome#join-live",
-            label: quizLiveLanguage.joinBoxTitle(lang),
-          }}
-        />
-      );
-    }
     return (
       <QuizPageMessage
         text={`${quizLanguage.loadFailed(lang)} ${errorSwalContent(quiz.error).text}`}
@@ -193,7 +170,6 @@ function StudentQuizPage({
       // Already finalized by the server (deadline) or reset: show the real state.
       await quiz.refetch();
       const message = (error as ErrorMessages)?.message;
-      // QUIZ_LIVE_RUNNING: fail() says saving resumes after the live game.
       if (
         !options?.quiet &&
         message !== "QUIZ_CLOSED" &&
@@ -280,33 +256,19 @@ function QuizPageMessage({
   text,
   language,
   onRetry,
-  link,
 }: {
   text: string;
   language: Language;
   onRetry?: () => void;
-  link?: { href: string; label: string };
 }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background-color px-4 text-center font-Anuphan">
       <p className="text-icon-color/70">{text}</p>
-      {link && (
-        <Link
-          href={link.href}
-          className="rounded-2xl bg-primary-color px-5 py-2.5 font-medium text-white"
-        >
-          {link.label}
-        </Link>
-      )}
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className={
-            link
-              ? "rounded-2xl border border-gray-200 px-5 py-2.5 font-medium text-icon-color"
-              : "rounded-2xl bg-primary-color px-5 py-2.5 font-medium text-white"
-          }
+          className="rounded-2xl bg-primary-color px-5 py-2.5 font-medium text-white"
         >
           {quizLanguage.retry(language)}
         </button>

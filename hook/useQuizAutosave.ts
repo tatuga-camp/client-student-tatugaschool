@@ -46,11 +46,5 @@ export function useQuizAutosave(
     return saver.current ? saver.current.flush(timeoutMs) : true;
   }, []);
 
-  /** Every unsaved answer waits for a live game of this quiz to end. */
-  const isLiveBlocked = useCallback(
-    () => saver.current?.isLiveBlocked() ?? false,
-    [],
-  );
-
-  return { queue, flush, state, isLiveBlocked };
+  return { queue, flush, state };
 }

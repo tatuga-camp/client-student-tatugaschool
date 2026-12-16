@@ -65,6 +65,7 @@ const state = (extra: Partial<LiveState> = {}): LiveState => ({
   paused: false,
   hostConnected: true,
   waitingCount: 0,
+  seq: 1,
   ...extra,
 });
 

@@ -132,8 +132,6 @@ export function JoinWithCode() {
   );
 }
 
-const JOIN_LIVE_ID = "join-live";
-
 /** The second box: the 6-digit code a teacher's live quiz shows. */
 function JoinLiveQuiz() {
   const router = useRouter();
@@ -145,11 +143,6 @@ function JoinLiveQuiz() {
   // after mount, as the page is static HTML.
   const [demo, setDemo] = useState(false);
   useEffect(() => setDemo(isDemoMode()), []);
-  // The self-paced quiz page links here while its live game runs.
-  useEffect(() => {
-    if (window.location.hash === "#" + JOIN_LIVE_ID)
-      document.getElementById(JOIN_LIVE_ID)?.scrollIntoView({ block: "center" });
-  }, [demo]);
 
   const join = async () => {
     if (code.length < 6 || busy) return;
@@ -168,7 +161,6 @@ function JoinLiveQuiz() {
 
   return (
     <form
-      id={JOIN_LIVE_ID}
       className="mt-6 border-t border-[#E3E8F0] pt-5"
       onSubmit={(e) => {
         e.preventDefault();
