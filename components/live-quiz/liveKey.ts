@@ -83,6 +83,42 @@ export function forgetTicket(gameKey: string): void {
   }
 }
 
+/** The sessionStorage key that marks this tab as kicked from a game. */
+export function kickedKey(gameKey: string): string {
+  return `live-quiz:kicked:${gameKey}`;
+}
+
+export function markKicked(gameKey: string): void {
+  try {
+    sessionStorage.setItem(kickedKey(gameKey), "1");
+  } catch {
+    // storage blocked: the server still refuses the rejoin
+  }
+}
+
+export function wasKicked(gameKey: string): boolean {
+  try {
+    return sessionStorage.getItem(kickedKey(gameKey)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The join-at-once rule for a signed-in student: at most once per page visit,
+ * and never in a tab that was kicked from this game. A refused ticket sends
+ * the page back to joining; without this, a ticket the socket keeps refusing
+ * would loop join -> refuse -> join with no tap in between.
+ */
+export function createAutoJoinGate(gameKey: string): () => boolean {
+  let used = false;
+  return () => {
+    if (used || wasKicked(gameKey)) return false;
+    used = true;
+    return true;
+  };
+}
+
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 20;
 

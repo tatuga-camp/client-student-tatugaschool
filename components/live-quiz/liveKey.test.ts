@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserToken, readLiveKey, ticketKey } from "./liveKey";
+import {
+  browserToken,
+  createAutoJoinGate,
+  kickedKey,
+  markKicked,
+  readLiveKey,
+  ticketKey,
+  wasKicked,
+} from "./liveKey";
 
 const TOKEN = "0123456789abcdef0123456789ABCDEF";
 
@@ -27,6 +35,49 @@ test("readLiveKey refuses anything else", () => {
 test("ticketKey is one sessionStorage key per game key", () => {
   assert.equal(ticketKey("482913"), ticketKey("482913"));
   assert.notEqual(ticketKey("482913"), ticketKey("482914"));
+});
+
+function withSessionStorage(run: (store: Map<string, string>) => void) {
+  const store = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "sessionStorage",
+  );
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
+  });
+  try {
+    run(store);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "sessionStorage", original);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+}
+
+test("the auto-join gate opens once per page visit", () => {
+  withSessionStorage(() => {
+    const claim = createAutoJoinGate("482913");
+    assert.equal(claim(), true);
+    // A refused ticket sends the page back to joining: no second auto-join.
+    assert.equal(claim(), false);
+    assert.equal(claim(), false);
+  });
+});
+
+test("a kicked tab never auto-joins that game again", () => {
+  withSessionStorage((store) => {
+    assert.equal(wasKicked("482913"), false);
+    markKicked("482913");
+    assert.equal(store.get(kickedKey("482913")), "1");
+    assert.equal(wasKicked("482913"), true);
+    assert.equal(createAutoJoinGate("482913")(), false);
+    assert.equal(createAutoJoinGate("482914")(), true);
+  });
 });
 
 test("browserToken is created once and kept in localStorage", () => {

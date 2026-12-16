@@ -41,6 +41,12 @@ type Props = {
   liveKey: LiveKey;
   /** A player ticket came back: the page connects with it. */
   onJoined: (ticket: string) => void;
+  /**
+   * True at most once per page visit (and never after a kick): whether a
+   * signed-in student may join without a tap. Owned by the page so it
+   * survives this component remounting after a refused ticket.
+   */
+  claimAutoJoin: () => boolean;
 };
 
 type RosterEntry = NonNullable<LiveGameInfo["roster"]>[number];
@@ -152,7 +158,7 @@ function Message({
  * guest in a public game, a join at once for a signed-in student, or the
  * class's name list and sign-in for a class game opened from the QR code.
  */
-export function LiveJoin({ liveKey, onJoined }: Props) {
+export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
   const lang = useGetLanguage().data ?? "en";
   const keyId =
     "code" in liveKey ? `code:${liveKey.code}` : `token:${liveKey.token}`;
@@ -169,10 +175,19 @@ export function LiveJoin({ liveKey, onJoined }: Props) {
   const [busy, setBusy] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [notEnrolled, setNotEnrolled] = useState(false);
-  const autoJoined = useRef(false);
+  // Asked once per mount; when the page says no, a Join tap starts it.
+  const autoJoinAsked = useRef(false);
+  const [waitForTap, setWaitForTap] = useState(false);
+  // Signing in from the roster clears the whole query cache (useSignIn), so
+  // keep the last info seen: the join must not hang on the refetch.
+  const [kept, setKept] = useState<LiveGameInfo | undefined>(undefined);
+  useEffect(() => {
+    if (info.data) setKept(info.data);
+  }, [info.data]);
 
   const joinAsStudent = async () => {
     setBusy(true);
+    setWaitForTap(false);
     setJoinError(null);
     setNotEnrolled(false);
     try {
@@ -185,17 +200,18 @@ export function LiveJoin({ liveKey, onJoined }: Props) {
     }
   };
 
-  const data = info.data;
+  const data = info.data ?? kept;
 
   // A signed-in student skips every box and joins at once.
   useEffect(() => {
-    if (!data?.open || !signedIn || autoJoined.current) return;
-    autoJoined.current = true;
-    joinAsStudent();
+    if (!data?.open || !signedIn || autoJoinAsked.current) return;
+    autoJoinAsked.current = true;
+    if (claimAutoJoin()) joinAsStudent();
+    else setWaitForTap(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.open, signedIn]);
 
-  if (info.isError) {
+  if (info.isError && !data) {
     return (
       <Shell title={t.pageTitle(lang)}>
         <Message
@@ -280,6 +296,20 @@ export function LiveJoin({ liveKey, onJoined }: Props) {
               </button>
             }
           />
+        ) : waitForTap && !busy ? (
+          <Message
+            text={title}
+            action={
+              <button
+                type="button"
+                onClick={joinAsStudent}
+                className="chunky-btn"
+              >
+                {t.join(lang)}
+                <LuArrowRight aria-hidden />
+              </button>
+            }
+          />
         ) : (
           <Message
             text={t.joining(lang)}
@@ -305,7 +335,7 @@ export function LiveJoin({ liveKey, onJoined }: Props) {
           roster={data.roster}
           lang={lang}
           onSignedIn={() => {
-            autoJoined.current = true;
+            autoJoinAsked.current = true;
             setSignedIn(true);
             joinAsStudent();
           }}

@@ -1,5 +1,5 @@
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 // Keep the react-query barrel above the live-quiz components: it loads
 // services/auth before services/apiService. Entering apiService first (via
 // services/live-quiz) hits the auth <-> apiService cycle and throws a TDZ
@@ -11,8 +11,10 @@ import RouteParamsGate, {
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import { LiveJoin } from "../../components/live-quiz/LiveJoin";
 import {
+  createAutoJoinGate,
   forgetTicket,
   liveKeyValue,
+  markKicked,
   readLiveKey,
   readTicket,
   saveTicket,
@@ -27,20 +29,33 @@ import type { LiveKey } from "../../services/live-quiz";
  */
 function LivePlay({
   ticket,
-  onTicketRefused,
+  fromStorage,
+  onDropTicket,
+  onKicked,
 }: {
   ticket: string;
-  onTicketRefused: () => void;
+  /** Read back from sessionStorage, not issued in this visit. */
+  fromStorage: boolean;
+  /** Forget the ticket and go back to joining. */
+  onDropTicket: () => void;
+  onKicked: () => void;
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
   const { status, state, you } = player;
+  const refused = status === "gone" && !state;
 
   // A stored ticket the server no longer takes (the game ended in another
-  // visit): drop it and go back to joining.
+  // visit): drop it and go back to joining. A ticket issued in this visit
+  // that is refused waits for a Retry tap instead, so a socket that keeps
+  // refusing can never loop join -> refuse -> join on its own.
   useEffect(() => {
-    if (status === "gone" && !state) onTicketRefused();
-  }, [status, state, onTicketRefused]);
+    if (refused && fromStorage) onDropTicket();
+  }, [refused, fromStorage, onDropTicket]);
+
+  useEffect(() => {
+    if (status === "kicked") onKicked();
+  }, [status, onKicked]);
 
   const title = state?.title || t.pageTitle(lang);
   return (
@@ -62,6 +77,15 @@ function LivePlay({
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
         {status === "kicked" ? (
           <p className="text-base font-bold">{t.kicked(lang)}</p>
+        ) : refused && !fromStorage ? (
+          <>
+            <p role="alert" className="text-base font-bold text-error-color">
+              {t.joinFailed(lang)}
+            </p>
+            <button type="button" onClick={onDropTicket} className="chunky-btn">
+              {t.retry(lang)}
+            </button>
+          </>
         ) : status === "gone" ? (
           <p className="text-base font-bold">{t.gone(lang)}</p>
         ) : !state || !you ? (
@@ -88,9 +112,27 @@ function LivePlay({
 function LiveGame({ liveKey, gameKey }: { liveKey: LiveKey; gameKey: string }) {
   const lang = useGetLanguage().data ?? "en";
   // undefined until sessionStorage has been read (after mount).
-  const [ticket, setTicket] = useState<string | null | undefined>(undefined);
+  const [ticket, setTicket] = useState<
+    { value: string; fromStorage: boolean } | null | undefined
+  >(undefined);
+  // Lives here, not in LiveJoin, so it survives LiveJoin remounting.
+  const claimAutoJoin = useRef(createAutoJoinGate(gameKey));
 
-  useEffect(() => setTicket(readTicket(gameKey)), [gameKey]);
+  useEffect(() => {
+    claimAutoJoin.current = createAutoJoinGate(gameKey);
+    const stored = readTicket(gameKey);
+    setTicket(stored ? { value: stored, fromStorage: true } : null);
+  }, [gameKey]);
+
+  const dropTicket = useCallback(() => {
+    forgetTicket(gameKey);
+    setTicket(null);
+  }, [gameKey]);
+
+  const kicked = useCallback(() => {
+    forgetTicket(gameKey);
+    markKicked(gameKey);
+  }, [gameKey]);
 
   return (
     <>
@@ -103,18 +145,19 @@ function LiveGame({ liveKey, gameKey }: { liveKey: LiveKey; gameKey: string }) {
         </div>
       ) : ticket ? (
         <LivePlay
-          ticket={ticket}
-          onTicketRefused={() => {
-            forgetTicket(gameKey);
-            setTicket(null);
-          }}
+          key={ticket.value}
+          ticket={ticket.value}
+          fromStorage={ticket.fromStorage}
+          onDropTicket={dropTicket}
+          onKicked={kicked}
         />
       ) : (
         <LiveJoin
           liveKey={liveKey}
+          claimAutoJoin={() => claimAutoJoin.current()}
           onJoined={(next) => {
             saveTicket(gameKey, next);
-            setTicket(next);
+            setTicket({ value: next, fromStorage: false });
           }}
         />
       )}

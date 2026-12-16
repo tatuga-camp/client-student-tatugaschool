@@ -42,6 +42,9 @@ type Pending = {
 
 const MAX_SENDS = 2;
 
+// How long one send waits for the server's acknowledgement.
+const ACK_TIMEOUT_MS = 10_000;
+
 // A server that drops us on purpose (a redeploy can) gets this many tries
 // without a `state` in between before the game counts as gone.
 const MAX_SERVER_DROPS = 3;
@@ -97,7 +100,21 @@ export function useLiveQuizPlayer(ticket: string | null): {
         return;
       }
       pending.sends += 1;
-      socket.emit("answer", pending.answer, (ack) => settle(pending, ack));
+      const sentAs = pending.sends;
+      socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit("answer", pending.answer, (err, ack) => {
+          if (!err) {
+            settle(pending, ack);
+            return;
+          }
+          // No acknowledgement in time. A later send owns the answer now; a
+          // dropped connection with a send left re-sends on reconnect.
+          if (pending.sends !== sentAs) return;
+          if (socket.connected || pending.sends >= MAX_SENDS) {
+            settle(pending, { ok: false, reason: "phase" });
+          }
+        });
     },
     [settle],
   );
@@ -119,6 +136,12 @@ export function useLiveQuizPlayer(ticket: string | null): {
     let kicked = false;
     let serverDrops = 0;
 
+    // The connection is over for good: nothing will acknowledge the answer.
+    const settleGone = () => {
+      const pending = pendingRef.current;
+      if (pending) settle(pending, { ok: false, reason: "phase" });
+    };
+
     socket.on("connect", () => {
       setStatus("live");
       connectedOnce = true;
@@ -134,6 +157,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
       } else {
         // The server refused the ticket: the game ended or never existed.
         setStatus(kicked ? "kicked" : "gone");
+        settleGone();
       }
     });
 
@@ -155,6 +179,7 @@ export function useLiveQuizPlayer(ticket: string | null): {
         return;
       }
       if (reason !== "io client disconnect") setStatus("gone");
+      settleGone();
     });
 
     socket.on("state", (next) => {
