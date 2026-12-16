@@ -512,6 +512,38 @@ it("a late timeout from the first send does not settle the re-sent answer", asyn
   h.unmount();
 });
 
+it("never more than one re-send, even when drops leave the acks waiting", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  // Drops that do not fail the waiting acks (they time out later).
+  for (let i = 0; i < 3; i++) {
+    s.connected = false;
+    s.fire("disconnect", "transport close");
+    s.serverConnect();
+  }
+  assert.equal(s.emits.length, 2, "first send plus one re-send only");
+  assert.equal(await peek(p), "pending");
+  s.ackLast({ ok: false, reason: "duplicate" });
+  assert.deepEqual(await p, { ok: false, reason: "duplicate" });
+  h.unmount();
+});
+
+it("an answer for a new question replaces a waiting one, which settles as phase", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p0 = h.result.current.answer({ question: 0, choices: [1] });
+  const p1 = h.result.current.answer({ question: 1, choices: [2] });
+  assert.notEqual(p0, p1);
+  assert.deepEqual(await peek(p0), { ok: false, reason: "phase" });
+  assert.equal(s.emits.length, 2);
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p1, { ok: true });
+  h.unmount();
+});
+
 it("an ack for an answer that already settled changes nothing", async () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
