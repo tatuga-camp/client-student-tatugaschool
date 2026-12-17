@@ -15,6 +15,26 @@ type Props = {
   className?: string;
 };
 
+type MatchMedia = (query: string) => { matches: boolean };
+
+/**
+ * The clip a mascot may play: none when the device asks for reduced motion
+ * (spec 13, "both respect reduce motion"). Read at render, not in an effect,
+ * because MascotAvatar starts `reactOnMount` in its own mount effect, which
+ * runs before any parent effect could update a reduced-motion state.
+ */
+export function liveAvatarMood(
+  mood: MascotMood | undefined,
+  matchMedia: MatchMedia | undefined = typeof window !== "undefined" &&
+  typeof window.matchMedia === "function"
+    ? (query) => window.matchMedia(query)
+    : undefined,
+): MascotMood | undefined {
+  if (!mood) return undefined;
+  if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+  return mood;
+}
+
 /**
  * A player's picture in a live game. A mascot can play its happy or sad
  * clip; a photo student (no mascot for the photo) shows a still picture,
@@ -22,6 +42,7 @@ type Props = {
  */
 export function LiveAvatar({ photo, name, size, mood, id, className = "" }: Props) {
   const clips = mascotForPhoto(photo);
+  const clip = liveAvatarMood(mood);
   const initial = (
     <span
       aria-hidden
@@ -38,12 +59,12 @@ export function LiveAvatar({ photo, name, size, mood, id, className = "" }: Prop
     >
       {clips ? (
         <MascotAvatar
-          key={mood ?? "still"}
+          key={clip ?? "still"}
           clips={clips}
           alt=""
           id={id}
           idle={false}
-          reactOnMount={mood}
+          reactOnMount={clip}
           sizes={`${size}px`}
         />
       ) : (

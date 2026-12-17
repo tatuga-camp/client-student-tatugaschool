@@ -22,6 +22,7 @@ import { PlayWaiting } from "./PlayWaiting";
 import { PlayIntro } from "./PlayIntro";
 import { PlayFinal } from "./PlayFinal";
 import { ReconnectStrip } from "./ReconnectStrip";
+import { liveAvatarMood } from "./LiveAvatar";
 
 const noop = () => {};
 
@@ -360,6 +361,18 @@ test("PlayResult: partial and wrong answers", () => {
 
 const MASCOT_PHOTO = "https://storage.tatugaschool.com/AVATAR/animation/mascot_16/original.png";
 const REAL_PHOTO = "https://storage.tatugaschool.com/students/s1.jpg";
+
+test("LiveAvatar: no mascot mood clip when the device asks for reduced motion", () => {
+  const media = (matches: boolean) => () => ({ matches });
+  assert.equal(liveAvatarMood("happy", media(false)), "happy");
+  assert.equal(liveAvatarMood("sad", media(false)), "sad");
+  assert.equal(liveAvatarMood("happy", media(true)), undefined);
+  assert.equal(liveAvatarMood("sad", media(true)), undefined);
+  assert.equal(liveAvatarMood(undefined, media(false)), undefined);
+  // Server render (no matchMedia): the mood passes through; the clip only
+  // ever starts in an effect on the client.
+  assert.equal(liveAvatarMood("happy", undefined), "happy");
+});
 
 test("PlayResult: a mascot bounces or shakes; a photo student's picture stays still", () => {
   assert.equal(avatarMotion(MASCOT_PHOTO, "wrong"), "lq-shake");
