@@ -188,7 +188,7 @@ export function JoinLiveQuiz() {
         join();
       }}
     >
-      <h1 className="text-2xl font-extrabold text-[#383767]">
+      <h1 className="text-xl font-extrabold text-[#383767]">
         {quizLiveLanguage.joinBoxTitle(lang)}
       </h1>
       <p className="mb-4 mt-1 text-sm text-[#7A80A0]">

@@ -3,11 +3,14 @@ import { defaultCanvas } from "../../data";
 import { useTimeOfDay } from "../../hook/useTimeOfDay";
 import { WELCOME_SUN_POSITION } from "../../utils/timeOfDay";
 import { SchoolyardScene } from "../app/scene/SchoolyardScene";
-import { JoinWithCode } from "./JoinWithCode";
 import { LanguagePill } from "./LanguagePill";
 import { WelcomeMascots } from "./WelcomeMascots";
 
-export function WelcomeScreen() {
+/**
+ * The header (logo, language, schoolyard, mascots) and white card that the
+ * code forms share: /welcome (a class) and /live (a live quiz).
+ */
+export function WelcomeScreen({ children }: { children: React.ReactNode }) {
   const tod = useTimeOfDay();
   return (
     // Computer: the page is a card on the full-window schoolyard (PhoneFrame);
@@ -49,7 +52,7 @@ export function WelcomeScreen() {
           className="relative z-[3] -mt-4 flex-1 rounded-t-3xl bg-white px-[18px] pt-[18px] desk:mt-0 desk:rounded-3xl desk:px-6 desk:pt-6 desk:shadow-[0_6px_0_#E3E8F0,0_24px_60px_rgba(20,24,48,.22)]"
           style={{ paddingBottom: "calc(var(--safe-bottom) + 16px)" }}
         >
-          <JoinWithCode />
+          {children}
         </main>
       </div>
     </div>
