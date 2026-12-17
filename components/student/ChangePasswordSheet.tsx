@@ -4,7 +4,7 @@ import Password from "../common/Password";
 import { profileLanguage, studentDataLanguage } from "../../data/languages";
 import { Language } from "../../interfaces";
 import { useUpdateStudent } from "../../react-query";
-import { passwordChangeError } from "../../utils/profileEdit";
+import { isProfileLockedError, passwordChangeError } from "../../utils/profileEdit";
 
 type Props = {
   studentId: string;
@@ -39,7 +39,11 @@ function ChangePasswordSheet({ studentId, language, onClose, onSaved }: Props) {
       onSaved();
     } catch (err) {
       console.error(err);
-      setError(studentDataLanguage.somethingWentWrong(language));
+      setError(
+        isProfileLockedError(err)
+          ? profileLanguage.lockedBody(language)
+          : studentDataLanguage.somethingWentWrong(language),
+      );
     }
   };
 

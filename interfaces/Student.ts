@@ -10,6 +10,8 @@ export interface Student {
   number: string;
   schoolId: string;
   classId: string;
+  /** The class locks names, photos and passwords. Only the signed-in student has it. */
+  isProfileLocked?: boolean;
 }
 
 export type Language = "en" | "th";

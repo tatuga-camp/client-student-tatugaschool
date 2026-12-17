@@ -4,6 +4,7 @@ import {
   RequestUpdateStudentService,
   UpdateStudentService,
 } from "../services";
+import type { Student } from "../interfaces";
 
 export function useGetStudent() {
   return useQuery({
@@ -19,7 +20,10 @@ export function useUpdateStudent() {
     mutationFn: (data: RequestUpdateStudentService) =>
       UpdateStudentService(data),
     onSuccess(data, variables, context) {
-      queryClient.setQueryData(["student"], data);
+      // The reply is the student row alone: keep the lock read with the profile.
+      queryClient.setQueryData<Student>(["student"], (old) =>
+        old ? { ...old, ...data } : data,
+      );
     },
   });
 }

@@ -15,6 +15,20 @@ export const profileLanguage = {
     pick(language, "Profile photo", "รูปโปรไฟล์"),
   password: (language: Language) => pick(language, "Password", "รหัสผ่าน"),
   change: (language: Language) => pick(language, "Change", "เปลี่ยน"),
+  locked: (language: Language) => pick(language, "Locked", "ล็อกอยู่"),
+  lockedTitle: (language: Language) =>
+    pick(
+      language,
+      "Your teacher has locked this",
+      "คุณครูล็อกการแก้ไขข้อมูลไว้",
+    ),
+  lockedBody: (language: Language) =>
+    pick(
+      language,
+      "You can't change your name, photo or password in this class. Ask your teacher to unlock it.",
+      "ห้องเรียนนี้ไม่อนุญาตให้นักเรียนเปลี่ยนชื่อ รูปโปรไฟล์ หรือรหัสผ่าน หากต้องการแก้ไข ให้ขอคุณครูปลดล็อก",
+    ),
+  gotIt: (language: Language) => pick(language, "Got it", "เข้าใจแล้ว"),
   editName: (language: Language) => pick(language, "Edit name", "แก้ไขชื่อ"),
   changePassword: (language: Language) =>
     pick(language, "Change password", "เปลี่ยนรหัสผ่าน"),
