@@ -18,7 +18,7 @@ function LiveCodePage() {
         <title>{t.pageTitle(lang)}</title>
       </Head>
       <main className="flex min-h-dvh w-full flex-col justify-center bg-white px-[18px] py-8 font-Anuphan text-icon-color">
-        <JoinLiveQuiz standalone />
+        <JoinLiveQuiz />
         <Link
           href="/welcome"
           className="chunky-btn chunky-btn-secondary mt-4 w-full"

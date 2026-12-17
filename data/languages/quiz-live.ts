@@ -5,13 +5,15 @@ export const quizLiveLanguage = {
     language === "th" ? "ควิซสด" : "Live quiz",
   liveTag: (language: Language) => (language === "th" ? "สด" : "Live"),
 
-  // The code box on /welcome
+  // The code form on /live, and the link to it on /welcome
   joinBoxTitle: (language: Language) =>
     language === "th" ? "เข้าร่วมควิซสด" : "Join a live quiz",
   joinBoxDescription: (language: Language) =>
     language === "th"
       ? "พิมพ์รหัส 6 หลักบนจอของครู"
       : "Type the 6-digit code on the teacher's screen",
+  joinQuizLink: (language: Language) =>
+    language === "th" ? "เข้าร่วมควิซสด?" : "Join a live quiz?",
   codeLabel: (language: Language) =>
     language === "th" ? "รหัสควิซสด 6 หลัก" : "6-digit live quiz code",
   join: (language: Language) => (language === "th" ? "เข้าร่วม" : "Join"),

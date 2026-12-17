@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { LuArrowRight } from "react-icons/lu";
@@ -127,25 +128,43 @@ export function JoinWithCode() {
           {t.hint(lang)}
         </p>
       </form>
-      <JoinLiveQuiz />
+      <LiveQuizLink />
     </>
   );
 }
 
 /**
- * The 6-digit code a teacher's live quiz shows: the second box on /welcome,
- * and the whole of /live (`standalone`), the address the lobby screen gives.
+ * A live game has no demo version, so its way in stays out of the demo. Read
+ * after mount, as these pages are static HTML.
  */
-export function JoinLiveQuiz({ standalone = false }: { standalone?: boolean }) {
+function useInDemo(): boolean {
+  const [demo, setDemo] = useState(false);
+  useEffect(() => setDemo(isDemoMode()), []);
+  return demo;
+}
+
+/** /welcome is for joining a class; a live quiz code has its own page. */
+function LiveQuizLink() {
+  const lang = useGetLanguage().data ?? "en";
+  if (useInDemo()) return null;
+  return (
+    <Link
+      href="/live"
+      className="mt-1 flex min-h-11 items-center justify-center text-sm font-bold text-primary-color underline underline-offset-4"
+    >
+      {quizLiveLanguage.joinQuizLink(lang)}
+    </Link>
+  );
+}
+
+/** The 6-digit code a teacher's live quiz shows: the form on /live. */
+export function JoinLiveQuiz() {
   const router = useRouter();
   const lang = useGetLanguage().data ?? "en";
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [navFailed, setNavFailed] = useState(false);
-  // A live game has no demo version: the box stays out of the demo. Read
-  // after mount, as the page is static HTML.
-  const [demo, setDemo] = useState(false);
-  useEffect(() => setDemo(isDemoMode()), []);
+  const demo = useInDemo();
 
   const join = async () => {
     if (code.length < 6 || busy) return;
@@ -164,21 +183,14 @@ export function JoinLiveQuiz({ standalone = false }: { standalone?: boolean }) {
 
   return (
     <form
-      className={standalone ? "" : "mt-6 border-t border-[#E3E8F0] pt-5"}
       onSubmit={(e) => {
         e.preventDefault();
         join();
       }}
     >
-      {standalone ? (
-        <h1 className="text-2xl font-extrabold text-[#383767]">
-          {quizLiveLanguage.joinBoxTitle(lang)}
-        </h1>
-      ) : (
-        <h2 className="text-lg font-extrabold text-[#383767]">
-          {quizLiveLanguage.joinBoxTitle(lang)}
-        </h2>
-      )}
+      <h1 className="text-2xl font-extrabold text-[#383767]">
+        {quizLiveLanguage.joinBoxTitle(lang)}
+      </h1>
       <p className="mb-4 mt-1 text-sm text-[#7A80A0]">
         {quizLiveLanguage.joinBoxDescription(lang)}
       </p>
