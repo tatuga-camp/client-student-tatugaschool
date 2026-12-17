@@ -1,7 +1,17 @@
 import axios from "axios";
 import { LiveGameInfo } from "../interfaces/LiveQuiz";
 import createAxiosInstance from "./apiService";
+import { StudentRefetchTokenService } from "./auth";
 import { demoAxiosConfig } from "../demo/adapter";
+import { isDemoMode } from "../demo/mode";
+import {
+  getRefetchtoken,
+  removeAccessToken,
+  removeRefreshToken,
+  setAccessToken,
+} from "../utils/cookie";
+import { isRateLimitError } from "../utils/rateLimit";
+import { freshSession } from "../components/live-quiz/freshSession";
 
 const axiosInstance = createAxiosInstance();
 
@@ -34,10 +44,26 @@ export async function GetLiveInfoService(key: LiveKey): Promise<LiveGameInfo> {
   }
 }
 
-/** A signed-in student joins a class game, or a public one as themselves. */
+/**
+ * A signed-in student joins a class game, or a public one as themselves.
+ * Throws `{ message: "LIVE_SIGNED_OUT" }` (cookies cleared, no redirect to
+ * /welcome) when the server no longer takes this phone's session.
+ */
 export async function JoinLiveStudentService(
   key: LiveKey,
 ): Promise<{ playerTicket: string }> {
+  if (!isDemoMode()) {
+    await freshSession({
+      refreshToken: getRefetchtoken().refresh_token,
+      refresh: (refreshToken) => StudentRefetchTokenService({ refreshToken }),
+      saveAccessToken: (access_token) => setAccessToken({ access_token }),
+      signOut: () => {
+        removeAccessToken();
+        removeRefreshToken();
+      },
+      isRateLimit: isRateLimitError,
+    });
+  }
   try {
     const response = await axiosInstance({
       method: "POST",

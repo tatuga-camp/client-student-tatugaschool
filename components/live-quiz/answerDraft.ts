@@ -116,6 +116,23 @@ export function secondsLeft(
   return Math.max(0, Math.ceil((deadlineAt - offset - now) / 1000));
 }
 
+/** The server still takes an answer this long after the deadline. */
+export const LATE_GRACE_MS = 500;
+
+/**
+ * The running question's time is up on this phone (deadline plus the
+ * server's grace), whether or not a `closed` state has arrived: with the
+ * teacher's screen offline none comes, yet the question still ends.
+ */
+export function timeRanOut(
+  deadlineAt: number | null,
+  now: number,
+  offset: number,
+): boolean {
+  if (deadlineAt === null) return false;
+  return now >= deadlineAt - offset + LATE_GRACE_MS;
+}
+
 /**
  * The game ended before it really started (in the lobby, or before any
  * result came in): there is no place or score worth showing, only "over".

@@ -188,7 +188,7 @@ ModuleAny._load = function (request: string, ...rest: unknown[]) {
   return realLoad.call(this, request, ...rest);
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useLiveQuizPlayer, SERVER_DROP_RETRY_MS, STABLE_CONNECTION_MS } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
+const { useLiveQuizPlayer, SERVER_DROP_RETRY_MS, STABLE_CONNECTION_MS, BUSY_RETRY_MS, HIDDEN_RECONNECT_MS } = require("./useLiveQuizPlayer") as typeof import("./useLiveQuizPlayer");
 ModuleAny._load = realLoad;
 
 // ------------------------------------------------------------------- helpers
@@ -713,3 +713,179 @@ it("unmounting settles a waiting answer and closes the socket", async () => {
   assert.equal(s.active, false);
   assert.deepEqual(await peek(p), { ok: false, reason: "phase" });
 });
+
+it("a busy ack is sent again once after a pause; the second ack decides", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  s.ackLast({ ok: false, reason: "busy" });
+  assert.equal(await peek(p), "pending", "busy is not shown to the screen yet");
+  mock.timers.tick(BUSY_RETRY_MS - 1);
+  assert.equal(s.emits.length, 1);
+  mock.timers.tick(1);
+  assert.equal(s.emits.length, 2, "sent again after the pause");
+  assert.deepEqual(s.emits[1].payload, { question: 0, choices: [1] });
+  s.ackLast({ ok: true });
+  assert.deepEqual(await p, { ok: true });
+  h.unmount();
+});
+
+it("a second busy ack settles as busy (the screen offers Send again)", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  s.ackLast({ ok: false, reason: "busy" });
+  mock.timers.tick(BUSY_RETRY_MS);
+  s.ackLast({ ok: false, reason: "busy" });
+  assert.deepEqual(await p, { ok: false, reason: "busy" });
+  mock.timers.tick(BUSY_RETRY_MS * 5);
+  assert.equal(s.emits.length, 2, "no third send");
+  h.unmount();
+});
+
+it("a busy pause cut by a drop: the reconnect sends it, the timer adds nothing", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.answer({ question: 0, choices: [1] });
+  s.ackLast({ ok: false, reason: "busy" });
+  s.transportDrop();
+  s.serverConnect();
+  assert.equal(s.emits.length, 2);
+  mock.timers.tick(BUSY_RETRY_MS);
+  assert.equal(s.emits.length, 2);
+  s.ackLast({ ok: false, reason: "duplicate" });
+  assert.deepEqual(await p, { ok: false, reason: "duplicate" });
+  h.unmount();
+});
+
+it("gone after repeated server drops: retry connects again and counts drops from one", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("state", stateFor(0));
+  for (let i = 1; i <= 3; i++) {
+    serverDrop(s);
+    mock.timers.tick(SERVER_DROP_RETRY_MS * i);
+    s.serverConnect();
+  }
+  serverDrop(s);
+  assert.equal(h.result.current.status, "gone");
+  h.result.current.retry();
+  assert.equal(s.active, true, "socket.connect() was called");
+  assert.equal(h.result.current.status, "reconnecting");
+  s.serverConnect();
+  assert.equal(h.result.current.status, "live");
+  // Answers go out again.
+  h.result.current.answer({ question: 0, choices: [0] });
+  assert.equal(s.emits.length, 1);
+  // A drop now is the first of three again, not the end.
+  serverDrop(s);
+  assert.equal(h.result.current.status, "reconnecting");
+  h.unmount();
+});
+
+it("retry does nothing after a kick", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("kicked", {});
+  h.result.current.retry();
+  assert.equal(s.active, false);
+  assert.equal(h.result.current.status, "kicked");
+  h.unmount();
+});
+
+// ------------------------------------------- back on screen / back online
+
+type FakeDocument = EventTarget & { visibilityState: "visible" | "hidden" };
+const g = globalThis as unknown as { document?: FakeDocument; window?: EventTarget };
+
+function withPage(fn: (doc: FakeDocument, win: EventTarget) => Promise<void> | void) {
+  return async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" as const }) as FakeDocument;
+    const win = new EventTarget();
+    g.document = doc;
+    g.window = win;
+    mock.timers.reset();
+    mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+    try {
+      await fn(doc, win);
+    } finally {
+      delete g.document;
+      delete g.window;
+    }
+  };
+}
+
+function setVisibility(doc: FakeDocument, v: "visible" | "hidden") {
+  doc.visibilityState = v;
+  doc.dispatchEvent(new Event("visibilitychange"));
+}
+
+it(
+  "back on screen after a long time hidden: a fresh connection, never 'gone'; a waiting answer is re-sent",
+  withPage(async (doc) => {
+    const h = renderHook(() => useLiveQuizPlayer("T1"));
+    const s = sockets[0];
+    s.serverConnect();
+    s.fire("state", stateFor(0));
+    const p = h.result.current.answer({ question: 0, choices: [2] });
+    setVisibility(doc, "hidden");
+    mock.timers.tick(HIDDEN_RECONNECT_MS);
+    // Looks connected (a dead WebSocket with no close event).
+    assert.equal(s.connected, true);
+    setVisibility(doc, "visible");
+    assert.equal(s.connected, false, "the old connection was closed");
+    assert.equal(s.active, true, "and a new one started");
+    assert.equal(h.result.current.status, "reconnecting");
+    assert.equal(await peek(p), "pending", "the answer is not given up");
+    s.serverConnect();
+    assert.equal(h.result.current.status, "live");
+    assert.equal(s.emits.length, 2, "re-sent on the fresh connection");
+    s.ackLast({ ok: false, reason: "duplicate" });
+    assert.deepEqual(await p, { ok: false, reason: "duplicate" });
+    // An answer still goes out afterwards: the game was not marked over.
+    const p2 = h.result.current.answer({ question: 1, choices: [0] });
+    assert.equal(s.emits.length, 3);
+    s.ackLast({ ok: true });
+    assert.deepEqual(await p2, { ok: true });
+    h.unmount();
+  }),
+);
+
+it(
+  "a quick app switch does not reconnect",
+  withPage((doc) => {
+    const h = renderHook(() => useLiveQuizPlayer("T1"));
+    const s = sockets[0];
+    s.serverConnect();
+    setVisibility(doc, "hidden");
+    mock.timers.tick(HIDDEN_RECONNECT_MS - 1);
+    setVisibility(doc, "visible");
+    assert.equal(s.connected, true);
+    assert.equal(h.result.current.status, "live");
+    h.unmount();
+  }),
+);
+
+it(
+  "back online: a connection that looks up is rebuilt",
+  withPage((_doc, win) => {
+    const h = renderHook(() => useLiveQuizPlayer("T1"));
+    const s = sockets[0];
+    s.serverConnect();
+    win.dispatchEvent(new Event("online"));
+    assert.equal(s.connected, false);
+    assert.equal(s.active, true);
+    assert.equal(h.result.current.status, "reconnecting");
+    h.unmount();
+    // Listeners are gone after unmount.
+    const before = sockets.length;
+    win.dispatchEvent(new Event("online"));
+    assert.equal(sockets.length, before);
+  }),
+);

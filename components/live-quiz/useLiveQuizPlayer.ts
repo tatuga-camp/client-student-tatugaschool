@@ -47,6 +47,16 @@ const MAX_SENDS = 2;
 // How long one send waits for the server's acknowledgement.
 const ACK_TIMEOUT_MS = 10_000;
 
+// A `busy` ack (the server's rate limit or a short hiccup) is sent again
+// once after this pause, before the screen hears about it.
+export const BUSY_RETRY_MS = 800;
+
+// Back on screen after at least this long hidden (iPhone locked, Safari in
+// the background), the connection is rebuilt: its WebSocket may be dead
+// without a close event, which socket.io would notice only at its ping
+// timeout. A quick app switch does not reconnect.
+export const HIDDEN_RECONNECT_MS = 3_000;
+
 // A server that drops us on purpose gets this many tries, with no connection
 // lasting STABLE_CONNECTION_MS in between, before the game counts as gone.
 // The gateway accepts every socket and then drops one whose ticket it refuses
@@ -92,7 +102,10 @@ export function useLiveQuizPlayer(ticket: string | null): {
   final: LiveFinal | null;
   offset: number;
   answer(a: LiveAnswer): Promise<LiveAnswerAck>;
-  /** After "unreachable": try to connect again. */
+  /**
+   * After "unreachable", or "gone" because the server kept dropping us: try
+   * to connect again (never after a kick).
+   */
   retry(): void;
   /**
    * The server dropped this ticket's socket before any state arrived: most
@@ -136,6 +149,12 @@ export function useLiveQuizPlayer(ticket: string | null): {
       socket
         .timeout(ACK_TIMEOUT_MS)
         .emit("answer", pending.answer, (err, ack) => {
+          if (!err && !ack.ok && ack.reason === "busy" && pending.sends < MAX_SENDS) {
+            // Not taken just now: send it once more after a short pause. If
+            // the connection drops meanwhile, the reconnect sends it instead.
+            setTimeout(() => send(pending), BUSY_RETRY_MS);
+            return;
+          }
           if (!err) {
             settle(pending, ack);
             return;
@@ -183,11 +202,47 @@ export function useLiveQuizPlayer(ticket: string | null): {
     };
 
     retryRef.current = () => {
-      if (connectedOnce || socket.active) return;
-      firstConnectErrors = 0;
-      setStatus("connecting");
+      if (kicked || socket.active) return;
+      clearDropTimer();
+      if (connectedOnce) {
+        // Gone after the server kept dropping us: the game may well still
+        // be running (a refused reconnect, the rate limit, the socket cap).
+        // Start counting again; the server sends state and you on connect.
+        serverDrops = 0;
+        endedRef.current = null;
+        setStatus("reconnecting");
+      } else {
+        firstConnectErrors = 0;
+        setStatus("connecting");
+      }
       socket.connect();
     };
+
+    // Rebuilding a connection that looks up: our own disconnect() below must
+    // not read as the end of the game.
+    let refreshing = false;
+    const refresh = () => {
+      if (kicked || !socket.connected) return;
+      refreshing = true;
+      socket.disconnect();
+      refreshing = false;
+      socket.connect();
+    };
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (away >= HIDDEN_RECONNECT_MS) refresh();
+    };
+    const canListen = typeof document !== "undefined" && typeof window !== "undefined";
+    if (canListen) {
+      document.addEventListener("visibilitychange", onVisibility);
+      window.addEventListener("online", refresh);
+    }
 
     // The connection is over for good: nothing will acknowledge the answer.
     const settleGone = () => {
@@ -232,6 +287,11 @@ export function useLiveQuizPlayer(ticket: string | null): {
       if (kicked) {
         endedRef.current = "kicked";
         setStatus("kicked");
+        return;
+      }
+      if (refreshing) {
+        // refresh() connects again at once; a waiting answer is re-sent then.
+        setStatus("reconnecting");
         return;
       }
       if (socket.active) {
@@ -288,6 +348,10 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
     return () => {
       retryRef.current = () => {};
+      if (canListen) {
+        document.removeEventListener("visibilitychange", onVisibility);
+        window.removeEventListener("online", refresh);
+      }
       clearDropTimer();
       clearStableTimer();
       socket.removeAllListeners();

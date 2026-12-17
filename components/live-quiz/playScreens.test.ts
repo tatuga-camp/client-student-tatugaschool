@@ -15,7 +15,7 @@ import type {
 import { PlayBlanks } from "./PlayBlanks";
 import { PlayChoices } from "./PlayChoices";
 import { PlayQuestion } from "./PlayQuestion";
-import { PlayResult } from "./PlayResult";
+import { avatarMotion, PlayResult } from "./PlayResult";
 import { PlaySent } from "./PlaySent";
 import { PlayWatch } from "./PlayWatch";
 import { PlayWaiting } from "./PlayWaiting";
@@ -356,7 +356,25 @@ test("PlayResult: partial and wrong answers", () => {
     you({ last: { questionIndex: 3, correct: false, fraction: 0, gamePoints: 0, basePoints: 0, speedPoints: 0 } }),
   );
   assert.match(wrong, /Not this time/);
-  assert.match(wrong, /lq-shake/);
+});
+
+const MASCOT_PHOTO = "https://storage.tatugaschool.com/AVATAR/animation/mascot_16/original.png";
+const REAL_PHOTO = "https://storage.tatugaschool.com/students/s1.jpg";
+
+test("PlayResult: a mascot bounces or shakes; a photo student's picture stays still", () => {
+  assert.equal(avatarMotion(MASCOT_PHOTO, "wrong"), "lq-shake");
+  assert.equal(avatarMotion(MASCOT_PHOTO, "right"), "lq-pop");
+  assert.equal(avatarMotion(MASCOT_PHOTO, "none"), "lq-pop");
+  for (const tone of ["right", "partial", "wrong", "none"] as const) {
+    assert.equal(avatarMotion(REAL_PHOTO, tone), "");
+    assert.equal(avatarMotion("", tone), "");
+  }
+  // Rendered: a student with no mascot gets a plain wrapper.
+  const wrong = result(
+    you({ last: { questionIndex: 3, correct: false, fraction: 0, gamePoints: 0, basePoints: 0, speedPoints: 0 } }),
+  );
+  assert.doesNotMatch(wrong, /lq-shake/);
+  assert.doesNotMatch(result(you()), /lq-pop/);
 });
 
 test("PlayResult: the right answer shows only from the reveal for this question", () => {

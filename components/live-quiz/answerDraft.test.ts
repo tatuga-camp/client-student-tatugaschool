@@ -10,6 +10,7 @@ import {
   readyToSend,
   resultTone,
   secondsLeft,
+  timeRanOut,
   toggleChoice,
 } from "./answerDraft";
 
@@ -155,6 +156,17 @@ test("secondsLeft counts whole seconds up, never below zero", () => {
   // deadline in server time, offset = server - phone
   assert.equal(secondsLeft(15_000, 0, 5_000), 10);
   assert.equal(secondsLeft(null, 0, 0), null);
+});
+
+test("timeRanOut: past the deadline plus the server's grace, in phone time", () => {
+  assert.equal(timeRanOut(10_000, 9_999, 0), false);
+  // "0 s" on the pill, still inside the grace: choices stay live.
+  assert.equal(timeRanOut(10_000, 10_499, 0), false);
+  assert.equal(timeRanOut(10_000, 10_500, 0), true);
+  // deadline in server time, offset = server - phone
+  assert.equal(timeRanOut(15_000, 10_499, 5_000), false);
+  assert.equal(timeRanOut(15_000, 10_500, 5_000), true);
+  assert.equal(timeRanOut(null, 99_999, 0), false);
 });
 
 test("gameNeverPlayed: ended in the lobby, or before any result, has nothing to show", () => {

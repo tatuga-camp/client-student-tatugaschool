@@ -29,7 +29,8 @@ import { StudentAvatar } from "../signin/StudentAvatar";
 import { tintFor } from "../signin/mascotAvatars";
 import { LanguagePill } from "../signin/LanguagePill";
 import { unlockPhoneSound } from "./sound/usePhoneSound";
-import { joinErrorMessage } from "./joinError";
+import { joinErrorMessage, liveErrorCode } from "./joinError";
+import { LIVE_SIGNED_OUT } from "./freshSession";
 import LoadingSpinner from "../common/LoadingSpinner";
 import {
   browserToken,
@@ -189,7 +190,11 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
       const { playerTicket } = await JoinLiveStudentService(liveKey);
       onJoined(playerTicket);
     } catch (error) {
-      if (isNotEnrolled(error)) setNotEnrolled(true);
+      if (liveErrorCode(error) === LIVE_SIGNED_OUT) {
+        // The server no longer takes this phone's session (cookies are
+        // cleared): fall back to the name list or the nickname form.
+        setSignedIn(false);
+      } else if (isNotEnrolled(error)) setNotEnrolled(true);
       else setJoinError(joinErrorMessage(error, lang));
       setBusy(false);
     }

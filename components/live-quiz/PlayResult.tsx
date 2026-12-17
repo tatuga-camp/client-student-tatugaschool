@@ -4,6 +4,7 @@ import type { LiveReveal, LiveState, LiveYou } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { choiceColor, choiceLetter, resultTone, type ResultTone } from "./answerDraft";
 import { LiveAvatar } from "./LiveAvatar";
+import { mascotForPhoto } from "../../utils/mascot";
 import type { PhoneSound } from "./sound/liveSfx";
 
 const CONFETTI_COLORS = ["#FFCD1B", "#F04438", "#27AE60", "#FFFFFF", "#569DF8"];
@@ -57,6 +58,15 @@ function toneLabel(tone: ResultTone, lang: Language): string {
     case "none":
       return t.noAnswer(lang);
   }
+}
+
+/**
+ * The avatar's entrance: a mascot bounces in (or shakes on a wrong answer);
+ * a photo student's picture, or a name initial, stays still.
+ */
+export function avatarMotion(photo: string, tone: ResultTone): string {
+  if (mascotForPhoto(photo) === null) return "";
+  return tone === "wrong" ? "lq-shake" : "lq-pop";
 }
 
 /** The right answer, when the reveal for this question has arrived. */
@@ -140,7 +150,7 @@ export function PlayResult({
       <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${TONE_TAG[tone]}`}>
         {toneLabel(tone, lang)}
       </span>
-      <div className={tone === "wrong" ? "lq-shake" : "lq-pop"}>
+      <div className={avatarMotion(you.photo, tone)}>
         <LiveAvatar
           photo={you.photo}
           name={you.name}

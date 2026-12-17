@@ -14,6 +14,7 @@ import {
   gameNeverPlayed,
   readyToSend,
   secondsLeft,
+  timeRanOut,
   toggleChoice,
 } from "./answerDraft";
 import { PlayFinal } from "./PlayFinal";
@@ -92,9 +93,11 @@ function Header({
     ? "border border-white/25 bg-white/15 text-white"
     : "bg-primary-color/10 text-primary-color";
   return (
+    // Sticky, so the seconds stay in sight while a long list of choices
+    // scrolls. Its own background matches the page behind it.
     <div
-      className={`flex items-center justify-between gap-2 px-4 pb-2 pt-3 ${
-        blue ? "text-white" : ""
+      className={`sticky top-0 z-10 flex items-center justify-between gap-2 px-4 pb-2 pt-3 ${
+        blue ? "bg-primary-color-focus text-white" : "bg-background-color"
       }`}
     >
       {inQuestion ? (
@@ -290,6 +293,19 @@ export function LivePlay({
           <p className="text-sm text-icon-color/70">{t.connecting(lang)}</p>
         </div>
       );
+  } else if (status === "gone" && !final && phase !== "final" && phase !== "ended") {
+    // The server kept dropping us mid-game (a refused reconnect, the rate
+    // limit, the socket cap): the game may still be running.
+    body = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 text-center">
+        <p role="alert" className="text-base font-bold">
+          {t.gone(lang)}
+        </p>
+        <button type="button" onClick={retry} className="chunky-btn">
+          {t.retry(lang)}
+        </button>
+      </div>
+    );
   } else if (phase === "final" || phase === "ended" || status === "gone") {
     // Ended in the lobby or before any result: no place or score to show.
     body =
@@ -313,7 +329,9 @@ export function LivePlay({
   } else if (phase === "open" || phase === "closed") {
     const q = state.question;
     const sent = draft.outcome === "sent" || you.answeredCurrent;
-    if (phase === "open" && q && !sent && draft.outcome !== "late") {
+    // Time is up on this phone even if no `closed` came (teacher offline).
+    const timeUp = phase === "open" && timeRanOut(state.deadlineAt, now, offset);
+    if (phase === "open" && q && !sent && draft.outcome !== "late" && !timeUp) {
       body = (
         <PlayQuestion
           key={questionIndex}
@@ -345,7 +363,7 @@ export function LivePlay({
         <PlaySent
           sent={sent}
           sending={draft.outcome === "sending"}
-          open={phase === "open"}
+          open={phase === "open" && !timeUp}
           question={q}
           picked={draft.picked}
           blanks={draft.blanks}
