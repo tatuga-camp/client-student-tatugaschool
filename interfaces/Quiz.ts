@@ -8,6 +8,8 @@ export type QuizSettings = {
   shuffleOptions: boolean;
   testMode: boolean;
   showAnswersAfterSubmit: boolean;
+  /** Self-study: the pass mark in percent; null (or absent) when off. */
+  passPercent?: number | null;
 };
 
 export type QuizAttachmentKind = "IMAGE" | "PDF" | "VIDEO" | "AUDIO";
@@ -64,6 +66,20 @@ export type StudentQuizView = {
     score: number;
     maxScore: number;
     questions: StudentQuizResultQuestion[] | null;
+  } | null;
+  /** Self-study only. */
+  practice?: {
+    passPercent: number;
+    /** Tries checked so far. */
+    tryCount: number;
+    bestPercent: number | null;
+    passed: boolean;
+    /** The try just checked, until "Try again"; in the try's question order. */
+    checked: {
+      percent: number;
+      correctCount: number;
+      items: { questionId: string; correct: boolean }[];
+    } | null;
   } | null;
 };
 

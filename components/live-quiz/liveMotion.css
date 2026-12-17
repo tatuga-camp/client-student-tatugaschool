@@ -1,0 +1,75 @@
+/* Live quiz motion on the phone. Imported from pages/_app.tsx (Next only
+   takes global CSS there). Classes are prefixed lq-. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .lq-pop { animation: lq-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+  .lq-drop { animation: lq-drop 0.5s ease-out both; }
+  .lq-rise { animation: lq-rise 0.4s ease-out both; }
+  .lq-shake { animation: lq-shake 0.45s ease-in-out both; }
+  .lq-pulse { animation: lq-pulse 0.6s ease-in-out infinite; }
+  .lq-wipe {
+    position: fixed;
+    inset: -10% -20%;
+    z-index: 60;
+    pointer-events: none;
+    background: #ffcd1b; /* warning-color */
+    transform: translateX(-110%) skewX(-12deg);
+    animation: lq-wipe 0.7s ease-in-out forwards;
+  }
+  .lq-confetti {
+    position: absolute;
+    top: -10px;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    animation: lq-fall 2s ease-in both;
+  }
+}
+
+/* Reduced motion: no movement, just a short fade. */
+@media (prefers-reduced-motion: reduce) {
+  .lq-pop,
+  .lq-drop,
+  .lq-rise,
+  .lq-shake { animation: lq-fade 150ms ease-out backwards; }
+  .lq-wipe,
+  .lq-confetti { display: none; }
+}
+
+@keyframes lq-pop {
+  0% { transform: scale(0); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lq-drop {
+  0% { transform: translateY(-140%) rotate(-4deg); opacity: 0; }
+  70% { transform: translateY(4%) rotate(1deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes lq-rise {
+  0% { transform: translateY(40px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes lq-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes lq-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes lq-wipe {
+  0% { transform: translateX(-110%) skewX(-12deg); }
+  100% { transform: translateX(110%) skewX(-12deg); }
+}
+@keyframes lq-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(70dvh) rotate(540deg); opacity: 0; }
+}
+@keyframes lq-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

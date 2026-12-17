@@ -61,6 +61,7 @@ test("frameKind: the subject shell fills the window", () => {
 
 test("frameKind: sign-in gets a content-sized card, pick-your-name a wide one", () => {
   assert.equal(frameKind("/welcome"), "fit");
+  assert.equal(frameKind("/live"), "fit");
   assert.equal(frameKind("/"), "wide");
 });
 

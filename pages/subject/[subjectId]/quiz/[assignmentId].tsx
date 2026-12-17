@@ -6,16 +6,19 @@ import Swal from "../../../../utils/appSwal";
 // services/apiService. Entering apiService first (via services/quiz) hits the
 // auth <-> apiService cycle and throws a TDZ ReferenceError at build time.
 import {
+  useCheckQuizTry,
   useGetAssignments,
   useGetLanguage,
   useGetStudentQuiz,
   useGetSubjectById,
+  useRetryQuiz,
   useStartQuiz,
   useSubmitQuiz,
 } from "../../../../react-query";
 import RouteParamsGate, {
   queryString,
 } from "../../../../components/common/RouteParamsGate";
+import QuizPracticeResult from "../../../../components/quiz/QuizPracticeResult";
 import QuizResultScreen from "../../../../components/quiz/QuizResultScreen";
 import QuizStartScreen from "../../../../components/quiz/QuizStartScreen";
 import QuizTakeScreen from "../../../../components/quiz/QuizTakeScreen";
@@ -30,6 +33,14 @@ import {
   isSubjectArchivedError,
 } from "../../../../utils/subjectArchived";
 import { ArchivedSubjectScreen } from "../../../../components/app/ArchivedSubjectScreen";
+
+/** The quiz moved on (deadline, reset, changed settings): the refetched view says so better than a dialog. */
+const STATE_CHANGED: unknown[] = [
+  "QUIZ_CLOSED",
+  "QUIZ_NOT_STARTED",
+  "QUIZ_NOT_PASSED",
+  "QUIZ_NOT_SELF_STUDY",
+];
 
 function requestFullscreenIfSupported() {
   const el = document.documentElement;
@@ -83,6 +94,8 @@ function StudentQuizPage({
   const quiz = useGetStudentQuiz(soaId);
   const start = useStartQuiz();
   const submit = useSubmitQuiz();
+  const check = useCheckQuizTry();
+  const retry = useRetryQuiz();
 
   const fail = (error: unknown) =>
     Swal.fire({ ...errorSwalContent(error), icon: "error" });
@@ -161,10 +174,16 @@ function StudentQuizPage({
     }
   };
 
-  /** Resolves true when the submit landed. `quiet` skips the error dialog (timed auto-submit retries). */
-  const onSubmit = async (options?: { quiet?: boolean }) => {
+  /**
+   * Resolves true when the submit landed. `quiet` skips the error dialog (timed auto-submit
+   * retries). In self-study the take screen's last button checks the try instead.
+   */
+  const send = async (
+    action: typeof submit,
+    options?: { quiet?: boolean },
+  ) => {
     try {
-      await submit.mutateAsync(soaId);
+      await action.mutateAsync(soaId);
       return true;
     } catch (error) {
       // Already finalized by the server (deadline) or reset: show the real state.
@@ -172,12 +191,25 @@ function StudentQuizPage({
       const message = (error as ErrorMessages)?.message;
       if (
         !options?.quiet &&
-        message !== "QUIZ_CLOSED" &&
-        message !== "QUIZ_NOT_STARTED"
+        !STATE_CHANGED.includes(message)
       )
         fail(error);
       return false;
     }
+  };
+
+  const practice = view.practice ?? null;
+  const onSubmit = (options?: { quiet?: boolean }) =>
+    send(practice ? check : submit, options);
+  const onHandIn = async () => {
+    const answer = await Swal.fire({
+      text: quizLanguage.handInConfirm(lang, practice?.bestPercent ?? 0),
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: quizLanguage.handIn(lang),
+      cancelButtonText: quizLanguage.cancel(lang),
+    });
+    if (answer.isConfirmed) await send(submit);
   };
 
   const onClosed = async () => {
@@ -192,7 +224,9 @@ function StudentQuizPage({
     { allowStudentViewScore: view.assignment.allowStudentViewScore },
   );
   const archived = !!subject.data?.isAchieved;
-  const taking = !archived && !!view.attempt && !view.attempt.submittedAt;
+  const open = !archived && !!view.attempt && !view.attempt.submittedAt;
+  const reviewingTry = open && !!practice?.checked;
+  const taking = open && !reviewingTry;
 
   return (
     <>
@@ -228,16 +262,27 @@ function StudentQuizPage({
             enabled={view.assignment.quizSettings.testMode}
           >
             <QuizTakeScreen
-              key={view.attempt!.startedAt}
+              // A new self-study try starts clean.
+              key={`${view.attempt!.startedAt}-${practice?.tryCount ?? 0}`}
               soaId={soaId}
               view={view}
               fetchedAt={quiz.dataUpdatedAt}
               language={lang}
-              submitting={submit.isPending}
+              submitting={submit.isPending || check.isPending}
               onSubmit={onSubmit}
               onClosed={onClosed}
+              onHandIn={practice ? onHandIn : undefined}
             />
           </TestModeShell>
+        )}
+        {reviewingTry && (
+          <QuizPracticeResult
+            view={view}
+            language={lang}
+            busy={submit.isPending || retry.isPending}
+            onRetry={() => void send(retry)}
+            onHandIn={() => void onHandIn()}
+          />
         )}
         {view.attempt?.submittedAt && (
           <QuizResultScreen

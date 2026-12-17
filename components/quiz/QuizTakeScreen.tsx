@@ -22,6 +22,8 @@ type Props = {
   submitting: boolean;
   onSubmit: (options?: { quiet?: boolean }) => Promise<boolean>;
   onClosed: () => void;
+  /** Self-study, once the best try has passed: hand that one in from here. */
+  onHandIn?: () => void;
 };
 
 const AUTO_SUBMIT_RETRY_MS = 5_000;
@@ -34,7 +36,10 @@ export default function QuizTakeScreen({
   submitting,
   onSubmit,
   onClosed,
+  onHandIn,
 }: Props) {
+  // Self-study: the last button checks this try; it does not hand anything in.
+  const practice = view.practice ?? null;
   const questions = view.questions;
   const [index, setIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -53,7 +58,9 @@ export default function QuizTakeScreen({
         ]),
       ),
   );
-  const autosave = useQuizAutosave(soaId, () => onClosed());
+  // The page gives every try its own screen (its key), so the number is fixed.
+  const [tryCount] = useState(practice?.tryCount);
+  const autosave = useQuizAutosave(soaId, () => onClosed(), tryCount);
   // offset = serverNow - clientNowAtFetch; recomputed whenever a refetch brings a new serverNow.
   const offset = useMemo(
     () => clockOffset(view.serverNow, fetchedAt),
@@ -79,10 +86,14 @@ export default function QuizTakeScreen({
     const savedAll = await autosave.flush();
     if (!savedAll && !force) {
       const answer = await Swal.fire({
-        text: quizLanguage.submitAnyway(language),
+        text: practice
+          ? quizLanguage.checkAnyway(language)
+          : quizLanguage.submitAnyway(language),
         icon: "warning",
         showCancelButton: true,
-        confirmButtonText: quizLanguage.submit(language),
+        confirmButtonText: practice
+          ? quizLanguage.checkAnswers(language)
+          : quizLanguage.submit(language),
         cancelButtonText: quizLanguage.cancel(language),
       });
       if (!answer.isConfirmed) return;
@@ -117,14 +128,19 @@ export default function QuizTakeScreen({
   };
 
   const confirmSubmit = async () => {
-    const answer = await Swal.fire({
-      text: quizLanguage.submitConfirm(language),
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonText: quizLanguage.submit(language),
-      cancelButtonText: quizLanguage.cancel(language),
-    });
-    if (answer.isConfirmed) {
+    // Checking a practice try can always be done again, so it asks nothing.
+    const confirmed =
+      !!practice ||
+      (
+        await Swal.fire({
+          text: quizLanguage.submitConfirm(language),
+          icon: "question",
+          showCancelButton: true,
+          confirmButtonText: quizLanguage.submit(language),
+          cancelButtonText: quizLanguage.cancel(language),
+        })
+      ).isConfirmed;
+    if (confirmed) {
       if (submittingRef.current) return;
       submittingRef.current = true;
       setBusy(true);
@@ -166,6 +182,11 @@ export default function QuizTakeScreen({
             {quizLanguage.questionOf(language, index + 1, questions.length)}
           </span>
           <span className="text-xs">{saveBadge}</span>
+          {practice && (
+            <span className="rounded-full bg-primary-color/10 px-3 py-1 text-xs font-semibold text-primary-color">
+              {quizLanguage.tryNumber(language, practice.tryCount + 1)}
+            </span>
+          )}
           {left !== null && (
             <span
               aria-label={quizLanguage.timeLeft(language)}
@@ -254,7 +275,9 @@ export default function QuizTakeScreen({
             onClick={() => setReviewOpen(true)}
             className="flex-1 rounded-2xl bg-primary-color py-3 font-medium text-white disabled:opacity-50"
           >
-            {quizLanguage.review(language)}
+            {practice
+              ? quizLanguage.reviewAndCheck(language)
+              : quizLanguage.review(language)}
           </button>
         )}
       </footer>
@@ -298,8 +321,20 @@ export default function QuizTakeScreen({
               onClick={confirmSubmit}
               className="w-full rounded-2xl bg-primary-color py-3 font-semibold text-white disabled:opacity-50"
             >
-              {quizLanguage.submit(language)}
+              {practice
+                ? quizLanguage.checkAnswers(language)
+                : quizLanguage.submit(language)}
             </button>
+            {onHandIn && practice?.passed && (
+              <button
+                type="button"
+                disabled={submitting || busy}
+                onClick={onHandIn}
+                className="mt-3 w-full rounded-2xl border border-gray-200 py-3 font-semibold text-icon-color disabled:opacity-50"
+              >
+                {quizLanguage.handInBest(language, practice.bestPercent ?? 0)}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -48,6 +48,16 @@ export default function QuizStartScreen({
           </li>
         )}
       </ul>
+      {typeof settings.passPercent === "number" && (
+        <div className="rounded-2xl border border-primary-color/20 bg-primary-color/5 p-4 text-icon-color">
+          <p className="font-semibold">
+            {quizLanguage.practiceGoal(language, settings.passPercent)}
+          </p>
+          <p className="mt-1 text-sm text-icon-color/70">
+            {quizLanguage.practiceGoalHint(language)}
+          </p>
+        </div>
+      )}
       {settings.testMode && (
         <div className="flex gap-3 rounded-2xl border border-warning-color/30 bg-warning-color/10 p-4 text-sm text-icon-color">
           <MdShield className="mt-0.5 shrink-0 text-xl text-warning-color" />

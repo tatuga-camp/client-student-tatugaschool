@@ -38,13 +38,25 @@ export function SaveQuizAnswerService(
   soaId: string,
   questionId: string,
   answer: QuizAnswerDraft,
+  /** Self-study: the try it belongs to, so a late save never lands in the next one. */
+  tryCount?: number,
 ) {
   return call<{ questionId: string; savedAt: string }>({
     method: "PUT",
     url: `${base(soaId)}/answers/${questionId}`,
-    data: answer,
+    data: { ...answer, tryCount },
     timeout: QUIZ_WRITE_TIMEOUT_MS,
   });
+}
+
+/** Self-study: scores the current try without handing it in. */
+export function CheckQuizTryService(soaId: string) {
+  return call<StudentQuizView>({ method: "POST", url: `${base(soaId)}/check` });
+}
+
+/** Self-study: opens the next try, empty and in a new order. */
+export function RetryQuizService(soaId: string) {
+  return call<StudentQuizView>({ method: "POST", url: `${base(soaId)}/retry` });
 }
 
 export function SubmitQuizService(soaId: string) {

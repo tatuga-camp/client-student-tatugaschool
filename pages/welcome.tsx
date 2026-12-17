@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { JoinWithCode } from "../components/signin/JoinWithCode";
 import { WelcomeScreen } from "../components/signin/WelcomeScreen";
 
 function Welcome() {
@@ -23,7 +24,9 @@ function Welcome() {
         <meta property="twitter:image" content="/icon.svg" />
         <meta name="twitter:card" content="summary" />
       </Head>
-      <WelcomeScreen />
+      <WelcomeScreen>
+        <JoinWithCode />
+      </WelcomeScreen>
     </>
   );
 }

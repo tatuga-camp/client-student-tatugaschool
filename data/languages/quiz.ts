@@ -69,6 +69,43 @@ export const quizLanguage = {
     "Your teacher reset this quiz. You can start again.",
     "ครูรีเซ็ตแบบทดสอบนี้แล้ว คุณเริ่มทำใหม่ได้",
   ),
+  // Self-study
+  practiceGoal: (l: Language, percent: number) =>
+    l === "th" ? `ทำให้ได้ ${percent}% จึงส่งได้` : `Get ${percent}% to hand in`,
+  practiceGoalHint: t(
+    "Try as many times as you like. Your best score is kept.",
+    "ทำกี่ครั้งก็ได้ ระบบเก็บคะแนนที่ดีที่สุดไว้ให้",
+  ),
+  tryNumber: (l: Language, n: number) =>
+    l === "th" ? `ครั้งที่ ${n}` : `Try ${n}`,
+  checkAnswers: t("Check my answers", "ตรวจคำตอบ"),
+  reviewAndCheck: t("Review & check", "ตรวจทานและตรวจคำตอบ"),
+  checkAnyway: t(
+    "Some answers didn't save. Check anyway?",
+    "บางคำตอบยังไม่ได้บันทึก ตรวจเลยหรือไม่?",
+  ),
+  practicePassed: t("You passed!", "ผ่านแล้ว!"),
+  practiceNotYet: t("Not yet, keep going", "ยังไม่ผ่าน สู้ต่อนะ"),
+  toPass: (l: Language, percent: number) =>
+    l === "th" ? `เกณฑ์ผ่าน ${percent}%` : `${percent}% to pass`,
+  rightCount: (l: Language, right: number, total: number) =>
+    l === "th" ? `ถูก ${right} จาก ${total} ข้อ` : `${right} of ${total} right`,
+  tryAndBest: (l: Language, tries: number, best: number) =>
+    l === "th"
+      ? `ครั้งที่ ${tries} · คะแนนดีที่สุด ${best}%`
+      : `Try ${tries} · best score ${best}%`,
+  lookAgain: t("Look at these again", "ทบทวนข้อเหล่านี้อีกครั้ง"),
+  allRight: t("Every answer is right", "ตอบถูกทุกข้อ"),
+  right: t("Right", "ถูก"),
+  notRight: t("Wrong", "ผิด"),
+  handInBest: (l: Language, percent: number) =>
+    l === "th" ? `ส่งงาน (${percent}%)` : `Hand in ${percent}%`,
+  handInConfirm: (l: Language, percent: number) =>
+    l === "th"
+      ? `ส่งคะแนนที่ดีที่สุด ${percent}% หรือไม่? ส่งแล้วจะฝึกต่อไม่ได้`
+      : `Hand in your best score, ${percent}%? You can't practise after that.`,
+  handIn: t("Hand in", "ส่งงาน"),
+  tryForMore: t("Try again for a better score", "ลองอีกครั้งเพื่อคะแนนที่ดีขึ้น"),
   questionImageAlt: t("Question image", "รูปภาพประกอบคำถาม"),
   kindLabel: (l: Language, kind: "IMAGE" | "PDF" | "VIDEO" | "AUDIO") =>
     ({

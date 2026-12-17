@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { StudentQuizView } from "../interfaces";
 import {
+  CheckQuizTryService,
   GetStudentQuizService,
+  RetryQuizService,
   StartQuizService,
   SubmitQuizService,
 } from "../services/quiz";
@@ -34,6 +36,24 @@ export function useStartQuiz() {
   return useMutation({
     mutationKey: ["start-quiz"],
     mutationFn: (soaId: string) => StartQuizService(soaId),
+    onSuccess: (view, soaId) => setView(soaId, view),
+  });
+}
+
+export function useCheckQuizTry() {
+  const setView = useSetView();
+  return useMutation({
+    mutationKey: ["check-quiz-try"],
+    mutationFn: (soaId: string) => CheckQuizTryService(soaId),
+    onSuccess: (view, soaId) => setView(soaId, view),
+  });
+}
+
+export function useRetryQuiz() {
+  const setView = useSetView();
+  return useMutation({
+    mutationKey: ["retry-quiz"],
+    mutationFn: (soaId: string) => RetryQuizService(soaId),
     onSuccess: (view, soaId) => setView(soaId, view),
   });
 }
