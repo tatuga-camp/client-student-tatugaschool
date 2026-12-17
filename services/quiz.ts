@@ -47,6 +47,16 @@ export function SaveQuizAnswerService(
   });
 }
 
+/** Self-study: scores the current try without handing it in. */
+export function CheckQuizTryService(soaId: string) {
+  return call<StudentQuizView>({ method: "POST", url: `${base(soaId)}/check` });
+}
+
+/** Self-study: opens the next try, empty and in a new order. */
+export function RetryQuizService(soaId: string) {
+  return call<StudentQuizView>({ method: "POST", url: `${base(soaId)}/retry` });
+}
+
 export function SubmitQuizService(soaId: string) {
   return call<StudentQuizView>({
     method: "POST",
