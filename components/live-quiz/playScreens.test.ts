@@ -283,6 +283,26 @@ test("PlayWatch: the clip is not loaded until the tap, and plays inline", () => 
   assert.match(audio, /ดูที่จอใหญ่/);
 });
 
+test("PlayQuestion: a clip's play button stays in open, in both modes, and loads nothing before the tap", () => {
+  const video = { url: "https://x/v.mp4", name: "v.mp4", kind: "VIDEO" as const, mimeType: "video/mp4" };
+  const audio = { url: "https://x/a.mp3", name: "a.mp3", kind: "AUDIO" as const, mimeType: "audio/mpeg" };
+  for (const onPhones of [true, false]) {
+    const v = renderQuestion(question({ attachment: video }), "en", undefined, false, onPhones);
+    assert.match(v, /Play the clip on my phone/, `video, question on phones ${onPhones}`);
+    assert.match(v, /<video[^>]*preload="none"/);
+    assert.match(v, /<video[^>]*playsInline|<video[^>]*playsinline/);
+    assert.doesNotMatch(v, /autoplay/i);
+    // The choices are still there next to the clip.
+    assert.equal(count(v, /aria-label="Choice [A-D]/g), 4);
+    const a = renderQuestion(question({ attachment: audio }), "th", undefined, false, onPhones);
+    assert.match(a, /<audio[^>]*preload="none"/, `audio, question on phones ${onPhones}`);
+    assert.doesNotMatch(a, /autoplay/i);
+  }
+  // A clip whose file is gone draws no player and no button.
+  const gone = renderQuestion(question({ attachment: { ...video, url: "" } }));
+  assert.doesNotMatch(gone, /<video|Play the clip/);
+});
+
 test("PlaySent: sent shows the letters sent; not sent shows Time's up", () => {
   const sent = renderToStaticMarkup(
     h(PlaySent, { sent: true, open: true, question: question({ type: "MULTIPLE" }), picked: [0, 2], blanks: [], lang: "en" }),

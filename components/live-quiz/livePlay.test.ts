@@ -276,3 +276,37 @@ test("LivePlay: Thai text on the open question and the kicked screen", () => {
   const kicked = render({ status: "kicked", state: state(), you: you() }, { th: true });
   assert.match(kicked, /ครูนำคุณออกจากเกมนี้แล้ว/);
 });
+
+test("LivePlay: reconnecting during open keeps the choices and shows the Reconnecting strip", () => {
+  const html = render({ status: "reconnecting", state: state(), you: you() });
+  assert.match(html, /Reconnecting…/);
+  assert.match(html, /aria-label="[^"]*Mercury/);
+  assert.doesNotMatch(html, /Answer sent|Time&#x27;s up/);
+});
+
+test("LivePlay: board shows own place and the gap to the player above", () => {
+  const html = render({
+    state: state({ phase: "board" }),
+    you: you({
+      place: 2,
+      gapToNext: 110,
+      nextName: "Beam",
+      answeredCurrent: true,
+      last: { questionIndex: 3, correct: true, fraction: 1, gamePoints: 940, basePoints: 940, speedPoints: 0 },
+    }),
+  });
+  assert.match(html, /2nd/);
+  assert.match(html, /110 behind Beam/);
+  // No speed bonus earned: no "for the answer · for speed" split line.
+  assert.doesNotMatch(html, /for speed/);
+});
+
+test("LivePlay: the intro of the next question ignores the last question's answeredCurrent", () => {
+  // The new state comes before the refreshed `you` (server order).
+  const html = render({
+    state: state({ phase: "intro", questionIndex: 4, question: question({ index: 4 }) }),
+    you: you({ answeredCurrent: true }),
+  });
+  assert.match(html, /Question 5 of 12/);
+  assert.doesNotMatch(html, /Answer sent/);
+});
