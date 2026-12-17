@@ -60,7 +60,9 @@ export function answerFor(
 /**
  * How a settled answer reads on the phone. `stillOpen`: the same question is
  * still open now. A `phase` ack then means the acknowledgement never came
- * (timed out), not that time ran out, so the answer can be sent again.
+ * (timed out), not that time ran out, so the answer can be sent again. A
+ * `busy` ack (the server's rate limit or a short hiccup) is never a time-up:
+ * while the question is open it can be sent again too.
  */
 export function ackOutcome(
   ack: LiveAnswerAck,
@@ -68,7 +70,7 @@ export function ackOutcome(
 ): "sent" | "failed" | "late" {
   if (ack.ok || ack.reason === "duplicate") return "sent";
   if (ack.reason === "shape") return "failed";
-  if (ack.reason === "phase" && stillOpen) return "failed";
+  if ((ack.reason === "phase" || ack.reason === "busy") && stillOpen) return "failed";
   return "late";
 }
 

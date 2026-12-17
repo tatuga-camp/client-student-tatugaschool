@@ -109,6 +109,13 @@ test("ackOutcome: a phase ack while the question is still open can be sent again
   assert.equal(ackOutcome({ ok: false, reason: "kicked" }, true), "late");
 });
 
+test("ackOutcome: a busy ack while the question is open can be sent again", () => {
+  // busy = the server's rate limit or a short Redis error, not a time-up:
+  // the phone must offer Send again, not show Time's up.
+  assert.equal(ackOutcome({ ok: false, reason: "busy" }, true), "failed");
+  assert.equal(ackOutcome({ ok: false, reason: "busy" }, false), "late");
+});
+
 test("resultTone: right, partial, wrong and none", () => {
   assert.equal(resultTone(last(1)), "right");
   assert.equal(resultTone(last(0.5)), "partial");
