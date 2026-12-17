@@ -28,6 +28,7 @@ type ServerToClient = {
 
 type ClientToServer = {
   answer: (answer: LiveAnswer, ack: (result: LiveAnswerAck) => void) => void;
+  leave: (payload: Record<string, never>, ack: (result: { ok: boolean }) => void) => void;
 };
 
 type PlayerSocket = Socket<ServerToClient, ClientToServer>;
@@ -46,6 +47,9 @@ const MAX_SENDS = 2;
 
 // How long one send waits for the server's acknowledgement.
 const ACK_TIMEOUT_MS = 10_000;
+
+// Signing out waits this long at most for the server to take the player out.
+export const LEAVE_TIMEOUT_MS = 2_000;
 
 // A `busy` ack (the server's rate limit or a short hiccup) is sent again
 // once after this pause, before the screen hears about it.
@@ -107,6 +111,11 @@ export function useLiveQuizPlayer(ticket: string | null): {
    * to connect again (never after a kick).
    */
   retry(): void;
+  /**
+   * The student signs out: asks the server to take them out of the game. Always
+   * settles, also offline or with a server that does not answer.
+   */
+  leave(): Promise<void>;
   /**
    * The server dropped this ticket's socket before any state arrived: most
    * likely a game that has ended. The hook still retries; a screen holding
@@ -393,5 +402,13 @@ export function useLiveQuizPlayer(ticket: string | null): {
 
   const retry = useCallback(() => retryRef.current(), []);
 
-  return { status, state, you, reveal, final, offset, answer, retry, droppedBeforeState };
+  const leave = useCallback((): Promise<void> => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return Promise.resolve();
+    return new Promise((resolve) => {
+      socket.timeout(LEAVE_TIMEOUT_MS).emit("leave", {}, () => resolve());
+    });
+  }, []);
+
+  return { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState };
 }

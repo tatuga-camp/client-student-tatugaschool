@@ -3,7 +3,7 @@
 import { useGetLanguage } from "../../react-query";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { LuVolume2, LuVolumeX } from "react-icons/lu";
+import { LuLogOut, LuVolume2, LuVolumeX } from "react-icons/lu";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { quizLiveLanguage as t } from "../../data/languages";
 import type { Language } from "../../interfaces";
@@ -25,6 +25,7 @@ import { PlaySent } from "./PlaySent";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayWatch } from "./PlayWatch";
 import { ReconnectStrip } from "./ReconnectStrip";
+import { SwitchStudentSheet } from "./SwitchStudentSheet";
 import { usePhoneSound } from "./sound/usePhoneSound";
 import { useLiveQuizPlayer } from "./useLiveQuizPlayer";
 import { useWakeLock } from "./useWakeLock";
@@ -71,6 +72,7 @@ function Header({
   seconds,
   muted,
   onMute,
+  onSwitch,
   lang,
 }: {
   state: LiveState | null;
@@ -80,6 +82,7 @@ function Header({
   seconds: number | null;
   muted: boolean;
   onMute: (muted: boolean) => void;
+  onSwitch: () => void;
   lang: Language;
 }) {
   const inQuestion =
@@ -135,6 +138,17 @@ function Header({
       >
         {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
       </button>
+      <button
+        type="button"
+        onClick={onSwitch}
+        aria-label={t.signOut(lang)}
+        title={t.signOut(lang)}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
+          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
+        }`}
+      >
+        <LuLogOut aria-hidden />
+      </button>
     </div>
   );
 }
@@ -148,6 +162,7 @@ export function LivePlay({
   fromStorage,
   onDropTicket,
   onKicked,
+  onSignOut,
 }: {
   ticket: string;
   /** Read back from sessionStorage, not issued in this visit. */
@@ -155,13 +170,23 @@ export function LivePlay({
   /** Forget the ticket and go back to joining. */
   onDropTicket: () => void;
   onKicked: () => void;
+  /** Sign this phone out and go back to choosing who plays. */
+  onSignOut: () => void;
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry, droppedBeforeState } = player;
+  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
+
+  const [switching, setSwitching] = useState<"no" | "asking" | "leaving">("no");
+  const askSwitch = () => setSwitching("asking");
+  const signOut = async () => {
+    setSwitching("leaving");
+    await leave();
+    onSignOut();
+  };
 
   // Phone sounds. A signed-in student joins without tapping, so touches on
   // the play screen unlock the audio (iPhone needs it). Only the end of a
@@ -315,7 +340,7 @@ export function LivePlay({
         <Message text={t.gone(lang)} />
       );
   } else if (phase === "lobby") {
-    body = <PlayWaiting you={you} lang={lang} />;
+    body = <PlayWaiting you={you} onSwitch={askSwitch} lang={lang} />;
   } else if (phase === "intro") {
     body = <PlayIntro key={questionIndex} state={state} lang={lang} />;
   } else if (phase === "watch") {
@@ -414,6 +439,7 @@ export function LivePlay({
       <Header state={state} plain={over} blue={blue} seconds={seconds}
         muted={muted}
         onMute={setMuted}
+        onSwitch={askSwitch}
         lang={lang}
       />
       <ReconnectStrip
@@ -424,6 +450,15 @@ export function LivePlay({
       />
       {wipe > 0 && <div key={wipe} aria-hidden className="lq-wipe" />}
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
+      <SwitchStudentSheet
+        open={switching !== "no"}
+        name={you?.name ?? ""}
+        started={questionIndex >= 0}
+        busy={switching === "leaving"}
+        onCancel={() => setSwitching("no")}
+        onConfirm={signOut}
+        lang={lang}
+      />
     </div>
   );
 }
