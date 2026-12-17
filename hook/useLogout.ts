@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { destroyCookie } from "nookies";
 import { useCallback } from "react";
 import { demoLogout } from "../demo/leave";
+import { removeAccessToken, removeRefreshToken } from "../utils/cookie";
 
 /**
  * Signs the student out: clears the query cache and both cookies, then hard
@@ -24,5 +25,20 @@ export function useLogout(): () => Promise<void> {
     // 3. Hard redirect (NOT router.push): tears down the React tree so no
     //    query can refetch and re-mint the token after we've logged out.
     window.location.href = "/welcome";
+  }, [queryClient]);
+}
+
+/**
+ * Forgets the student signed in on this phone and stays on the page, for a
+ * screen that then asks who is next (the live quiz). useLogout is the full
+ * sign-out that leaves for /welcome.
+ */
+export function useEndSession(): () => void {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.cancelQueries();
+    queryClient.clear();
+    removeAccessToken();
+    removeRefreshToken();
   }, [queryClient]);
 }

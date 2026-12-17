@@ -501,10 +501,10 @@ test("PlaySent: an ok ack that lands while Sending shows Answer sent; typed blan
 });
 
 test("PlayWaiting: you're in with the name, and no player count that would go stale", () => {
-  const en = renderToStaticMarkup(h(PlayWaiting, { you: you(), lang: "en" }));
+  const en = renderToStaticMarkup(h(PlayWaiting, { you: you(), onSwitch: () => {}, lang: "en" }));
   assert.match(en, /You&#x27;re in, Nida!/);
   assert.doesNotMatch(en, /player/i);
-  const th = renderToStaticMarkup(h(PlayWaiting, { you: you({ name: "ณัฐณิชา" }), lang: "th" }));
+  const th = renderToStaticMarkup(h(PlayWaiting, { you: you({ name: "ณัฐณิชา" }), onSwitch: () => {}, lang: "th" }));
   assert.match(th, /เข้าร่วมแล้ว ณัฐณิชา!/);
   assert.doesNotMatch(th, /ผู้เล่น/);
 });

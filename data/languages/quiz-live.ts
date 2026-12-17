@@ -109,6 +109,30 @@ export const quizLiveLanguage = {
       ? "ดูที่จอใหญ่ เกมจะเริ่มเร็ว ๆ นี้"
       : "Look at the big screen. The game starts soon.",
 
+  // Signing out, so another student can play on this phone
+  signOut: (language: Language) =>
+    language === "th" ? "ออกจากระบบ" : "Sign out",
+  notYou: (language: Language) =>
+    language === "th" ? "ไม่ใช่คุณ? ออกจากระบบ" : "Not you? Sign out",
+  switchTitle: (language: Language, name: string) =>
+    language === "th"
+      ? name
+        ? `ออกจากระบบของ ${name}?`
+        : "ออกจากระบบ?"
+      : name
+        ? `Sign out ${name}?`
+        : "Sign out?",
+  switchBody: (language: Language) =>
+    language === "th"
+      ? "แล้วเข้าร่วมเกมนี้ใหม่เป็นคนอื่นได้"
+      : "You can then join this game as someone else.",
+  switchKeepsPoints: (language: Language) =>
+    language === "th"
+      ? "คะแนนที่ได้แล้วยังเป็นของชื่อนี้"
+      : "Points already won stay with this name.",
+  keepPlaying: (language: Language) =>
+    language === "th" ? "เล่นต่อ" : "Keep playing",
+
   // While playing: the strip under the header
   waitingForTeacher: (language: Language) =>
     language === "th" ? "กำลังรอครู…" : "Waiting for the teacher…",

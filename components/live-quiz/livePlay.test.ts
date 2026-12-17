@@ -36,6 +36,7 @@ const stubs: Record<string, unknown> = {
       ...player,
       answer: () => new Promise(() => {}),
       retry: () => {},
+      leave: async () => {},
     }),
   },
   "./sound/usePhoneSound": {
@@ -143,6 +144,7 @@ function render(p: Partial<PlayerStub>, opts: { fromStorage?: boolean; th?: bool
       fromStorage: opts.fromStorage ?? false,
       onDropTicket: () => {},
       onKicked: () => {},
+      onSignOut: () => {},
     }),
   );
 }
@@ -159,6 +161,20 @@ test("LivePlay: the wake lock is held while playing", () => {
   wakeLockCalls.length = 0;
   render({ state: state(), you: you() });
   assert.deepEqual(wakeLockCalls, [true]);
+});
+
+test("LivePlay: the student can sign out from any screen, and the lobby offers it in words", () => {
+  for (const p of [
+    { status: "connecting" },
+    { state: state({ phase: "lobby", questionIndex: -1, question: null }), you: you() },
+    { state: state(), you: you() },
+    { status: "kicked", state: state(), you: you() },
+  ] as Partial<PlayerStub>[]) {
+    assert.match(render(p), /aria-label="Sign out"/);
+  }
+  const lobby = state({ phase: "lobby", questionIndex: -1, question: null });
+  assert.match(render({ state: lobby, you: you() }), /Not you\? Sign out/);
+  assert.match(render({ state: lobby, you: you() }, { th: true }), /ไม่ใช่คุณ\? ออกจากระบบ/);
 });
 
 test("LivePlay: before any state it shows Connecting", () => {

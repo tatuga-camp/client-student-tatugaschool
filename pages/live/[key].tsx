@@ -21,6 +21,7 @@ import {
   saveTicket,
 } from "../../components/live-quiz/liveKey";
 import { quizLiveLanguage as t } from "../../data/languages";
+import { useEndSession } from "../../hook/useLogout";
 import type { LiveKey } from "../../services/live-quiz";
 
 function LiveGame({ liveKey, gameKey }: { liveKey: LiveKey; gameKey: string }) {
@@ -43,6 +44,12 @@ function LiveGame({ liveKey, gameKey }: { liveKey: LiveKey; gameKey: string }) {
     setTicket(null);
   }, [gameKey]);
 
+  const endSession = useEndSession();
+  const signOut = useCallback(() => {
+    endSession();
+    dropTicket();
+  }, [endSession, dropTicket]);
+
   const kicked = useCallback(() => {
     forgetTicket(gameKey);
     markKicked(gameKey);
@@ -64,11 +71,13 @@ function LiveGame({ liveKey, gameKey }: { liveKey: LiveKey; gameKey: string }) {
           fromStorage={ticket.fromStorage}
           onDropTicket={dropTicket}
           onKicked={kicked}
+          onSignOut={signOut}
         />
       ) : (
         <LiveJoin
           liveKey={liveKey}
           claimAutoJoin={() => claimAutoJoin.current()}
+          onSignOut={endSession}
           onJoined={(next) => {
             saveTicket(gameKey, next);
             setTicket({ value: next, fromStorage: false });

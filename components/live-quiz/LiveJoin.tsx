@@ -52,6 +52,8 @@ type Props = {
    * survives this component remounting after a refused ticket.
    */
   claimAutoJoin: () => boolean;
+  /** Forget the student signed in on this phone. */
+  onSignOut: () => void;
 };
 
 type RosterEntry = NonNullable<LiveGameInfo["roster"]>[number];
@@ -153,7 +155,7 @@ function Message({
  * guest in a public game, a join at once for a signed-in student, or the
  * class's name list and sign-in for a class game opened from the QR code.
  */
-export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
+export function LiveJoin({ liveKey, onJoined, claimAutoJoin, onSignOut }: Props) {
   const lang = useGetLanguage().data ?? "en";
   const keyId =
     "code" in liveKey ? `code:${liveKey.code}` : `token:${liveKey.token}`;
@@ -198,6 +200,15 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
       else setJoinError(joinErrorMessage(error, lang));
       setBusy(false);
     }
+  };
+
+  // Someone else's turn on this phone: back to the name list or the nickname.
+  const switchStudent = () => {
+    onSignOut();
+    setSignedIn(false);
+    setWaitForTap(false);
+    setJoinError(null);
+    setNotEnrolled(false);
   };
 
   const data = info.data ?? kept;
@@ -284,6 +295,16 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
     // A public game takes guests: if the signed-in join fails, the student
     // can still play with a nickname.
     const guest = data.access === "PUBLIC" ? { liveKey, onJoined } : null;
+    const switchButton = (
+      <button
+        type="button"
+        onClick={switchStudent}
+        disabled={busy}
+        className="chunky-btn chunky-btn-secondary disabled:opacity-50"
+      >
+        {t.notYou(lang)}
+      </button>
+    );
     return (
       <Shell title={title}>
         {notEnrolled && data.roster ? (
@@ -313,14 +334,17 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
           <JoinFailed
             text={joinError}
             action={
-              <button
-                type="button"
-                onClick={joinAsStudent}
-                disabled={busy}
-                className="chunky-btn disabled:opacity-50"
-              >
-                {t.retry(lang)}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={joinAsStudent}
+                  disabled={busy}
+                  className="chunky-btn disabled:opacity-50"
+                >
+                  {t.retry(lang)}
+                </button>
+                {switchButton}
+              </>
             }
             guest={guest}
             lang={lang}
@@ -329,14 +353,17 @@ export function LiveJoin({ liveKey, onJoined, claimAutoJoin }: Props) {
           <Message
             text={title}
             action={
-              <button
-                type="button"
-                onClick={joinAsStudent}
-                className="chunky-btn"
-              >
-                {t.join(lang)}
-                <LuArrowRight aria-hidden />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={joinAsStudent}
+                  className="chunky-btn"
+                >
+                  {t.join(lang)}
+                  <LuArrowRight aria-hidden />
+                </button>
+                {switchButton}
+              </>
             }
           />
         ) : (

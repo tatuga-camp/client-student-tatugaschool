@@ -129,7 +129,20 @@ export function PhoneFrame({
         }}
       >
         {children}
-        <div id={OVERLAY_ROOT_ID} />
+        {/* These pages scroll the document, so the overlay root is pinned to
+            the screen. Left absolute (styles/globals.css) it stays at the top
+            of the document, and a sheet opened further down the page is off
+            screen while it still blocks every tap. */}
+        <div
+          id={OVERLAY_ROOT_ID}
+          style={
+            {
+              position: "fixed",
+              "--safe-top": "env(safe-area-inset-top)",
+              "--safe-bottom": "env(safe-area-inset-bottom)",
+            } as React.CSSProperties
+          }
+        />
       </div>
     );
   }

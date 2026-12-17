@@ -250,6 +250,22 @@ afterEach(() => {
 const it = (name: string, fn: () => void | Promise<void>) =>
   test(name, { timeout: 2_000 }, fn);
 
+it("leave: waits for the server, and settles at once when offline or on no answer", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("t1"));
+  await h.result.current.leave();
+  assert.equal(sockets[0].emits.length, 0, "offline: nothing sent");
+
+  sockets[0].serverConnect();
+  let done = false;
+  const left = h.result.current.leave().then(() => (done = true));
+  assert.equal(sockets[0].emits[0].event, "leave");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(done, false);
+  sockets[0].emits[0].ack(new Error("operation has timed out"));
+  await left;
+  h.unmount();
+});
+
 it("no ticket: nothing connects", () => {
   const h = renderHook(() => useLiveQuizPlayer(null));
   assert.equal(sockets.length, 0);
