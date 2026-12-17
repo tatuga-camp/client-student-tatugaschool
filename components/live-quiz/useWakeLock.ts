@@ -14,13 +14,19 @@ export function useWakeLock(active: boolean = true): void {
 
     let sentinel: WakeLockSentinel | null = null;
     let stopped = false;
+    // A request is in flight: a show event now must not send a second one,
+    // or the first lock would be overwritten and never released.
+    let pending = false;
 
     const request = () => {
       if (document.visibilityState !== "visible") return;
+      if (pending) return;
       if (sentinel && !sentinel.released) return;
+      pending = true;
       wakeLock
         .request("screen")
         .then((next) => {
+          pending = false;
           if (stopped) {
             next.release().catch(() => {});
             return;
@@ -29,7 +35,9 @@ export function useWakeLock(active: boolean = true): void {
         })
         // Refused (battery saver, no user gesture yet): try again on the
         // next visibility change.
-        .catch(() => {});
+        .catch(() => {
+          pending = false;
+        });
     };
 
     const onVisibility = () => request();

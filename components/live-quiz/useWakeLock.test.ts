@@ -151,6 +151,19 @@ test("useWakeLock: cleanup releases the lock and stops listening", async () => {
   assert.equal(env.listeners.get("visibilitychange")?.length ?? 0, 0);
 });
 
+test("useWakeLock: a show while the first request is pending asks only once", async () => {
+  const env = install(true);
+  useWakeLock(true);
+  // The page fires "visible" before the first request resolves.
+  env.fire("visibilitychange");
+  await flush();
+  if (typeof cleanup === "function") cleanup();
+  cleanup = undefined;
+  await flush();
+  assert.equal(env.sentinels.length, 1);
+  for (const s of env.sentinels) assert.equal(s.released, true, "every granted lock is released");
+});
+
 test("useWakeLock: a lock granted after cleanup is released at once", async () => {
   const env = install(true);
   useWakeLock(true);
