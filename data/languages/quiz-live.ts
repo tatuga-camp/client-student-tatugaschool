@@ -210,6 +210,9 @@ export const quizLiveLanguage = {
     language === "th"
       ? `นำ ${name} อยู่ ${gap.toLocaleString()} คะแนน`
       : `${gap.toLocaleString()} ahead of ${name}`,
+  /** Same score as the neighbour (the place is then decided by time). */
+  levelWith: (language: Language, name: string) =>
+    language === "th" ? `คะแนนเท่ากับ ${name}` : `Level with ${name}`,
   behind: (language: Language, gap: number, name: string) =>
     language === "th"
       ? `ตามหลัง ${name} อยู่ ${gap.toLocaleString()} คะแนน`

@@ -431,6 +431,14 @@ test("PlayResult: first place with no one above shows no gap line", () => {
   assert.doesNotMatch(html, /behind|ahead of/);
 });
 
+test("PlayResult: the same score as the neighbour reads level, never 0 ahead or behind", () => {
+  for (const place of [1, 2]) {
+    const html = result(you({ place, gapToNext: 0, nextName: "Mint" }));
+    assert.match(html, /Level with Mint/);
+    assert.doesNotMatch(html, /ahead of|behind/);
+  }
+});
+
 test("ReconnectStrip: ours first, then the teacher, then a pause, else nothing", () => {
   const strip = (status: "live" | "reconnecting", hostConnected: boolean, paused: boolean) =>
     renderToStaticMarkup(h(ReconnectStrip, { status, hostConnected, paused, lang: "en" }));

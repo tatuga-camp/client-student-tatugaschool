@@ -139,7 +139,9 @@ export function PlayResult({
     reveal && reveal.questionIndex === state.questionIndex ? reveal : null;
   const gap =
     you.gapToNext !== null && you.nextName
-      ? you.place <= 1
+      ? you.gapToNext === 0
+        ? t.levelWith(lang, you.nextName)
+        : you.place <= 1
         ? t.aheadOf(lang, you.gapToNext, you.nextName)
         : t.behind(lang, you.gapToNext, you.nextName)
       : null;
