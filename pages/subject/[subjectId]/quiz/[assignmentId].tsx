@@ -34,6 +34,14 @@ import {
 } from "../../../../utils/subjectArchived";
 import { ArchivedSubjectScreen } from "../../../../components/app/ArchivedSubjectScreen";
 
+/** The quiz moved on (deadline, reset, changed settings): the refetched view says so better than a dialog. */
+const STATE_CHANGED: unknown[] = [
+  "QUIZ_CLOSED",
+  "QUIZ_NOT_STARTED",
+  "QUIZ_NOT_PASSED",
+  "QUIZ_NOT_SELF_STUDY",
+];
+
 function requestFullscreenIfSupported() {
   const el = document.documentElement;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
@@ -183,8 +191,7 @@ function StudentQuizPage({
       const message = (error as ErrorMessages)?.message;
       if (
         !options?.quiet &&
-        message !== "QUIZ_CLOSED" &&
-        message !== "QUIZ_NOT_STARTED"
+        !STATE_CHANGED.includes(message)
       )
         fail(error);
       return false;

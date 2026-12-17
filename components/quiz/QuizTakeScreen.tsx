@@ -58,7 +58,9 @@ export default function QuizTakeScreen({
         ]),
       ),
   );
-  const autosave = useQuizAutosave(soaId, () => onClosed());
+  // The page gives every try its own screen (its key), so the number is fixed.
+  const [tryCount] = useState(practice?.tryCount);
+  const autosave = useQuizAutosave(soaId, () => onClosed(), tryCount);
   // offset = serverNow - clientNowAtFetch; recomputed whenever a refetch brings a new serverNow.
   const offset = useMemo(
     () => clockOffset(view.serverNow, fetchedAt),

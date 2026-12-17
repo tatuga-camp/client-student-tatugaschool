@@ -12,6 +12,8 @@ type Autosaver = ReturnType<typeof createAnswerAutosaver<QuizAnswerDraft>>;
 export function useQuizAutosave(
   soaId: string,
   onClosed: (reason: AutosaveClosedReason) => void,
+  /** Self-study: practice.tryCount; fixed for the life of a take screen. */
+  tryCount?: number,
 ) {
   const [state, setState] = useState<AutosaveState>("idle");
   const onClosedRef = useRef(onClosed);
@@ -24,7 +26,7 @@ export function useQuizAutosave(
     setState("idle");
     const instance = createAnswerAutosaver<QuizAnswerDraft>({
       send: (questionId, answer) =>
-        SaveQuizAnswerService(soaId, questionId, answer),
+        SaveQuizAnswerService(soaId, questionId, answer, tryCount),
       onState: setState,
       onClosed: (reason) => onClosedRef.current(reason),
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
@@ -35,7 +37,7 @@ export function useQuizAutosave(
       instance.dispose();
       if (saver.current === instance) saver.current = null;
     };
-  }, [soaId]);
+  }, [soaId, tryCount]);
 
   const queue = useCallback((questionId: string, answer: QuizAnswerDraft) => {
     saver.current?.queue(questionId, answer);
