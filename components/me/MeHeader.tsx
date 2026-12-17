@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { LuCamera, LuSettings } from "react-icons/lu";
+import { LuCamera, LuLock, LuSettings } from "react-icons/lu";
 import { defaultBlurHash } from "../../data";
 import { homeLanguage, profileLanguage } from "../../data/languages";
 import type { Language, Student } from "../../interfaces";
@@ -14,6 +14,8 @@ type Props = {
   student: Student;
   lang: Language;
   active: boolean;
+  /** The teacher locked names and photos: a lock replaces the camera. */
+  locked: boolean;
   onEditPhoto: () => void;
   onOpenSettings: () => void;
 };
@@ -23,6 +25,7 @@ export default function MeHeader({
   student,
   lang,
   active,
+  locked,
   onEditPhoto,
   onOpenSettings,
 }: Props) {
@@ -53,7 +56,9 @@ export default function MeHeader({
       <button
         type="button"
         onClick={onEditPhoto}
-        aria-label={label}
+        aria-label={
+          locked ? `${label} (${profileLanguage.locked(lang)})` : label
+        }
         className="absolute left-1/2 z-[3] -ml-[46px] h-[92px] w-[92px]"
         style={{ top: "max(58px, calc(var(--safe-top) + 11px))" }}
       >
@@ -81,7 +86,11 @@ export default function MeHeader({
           )}
         </span>
         <span className="absolute -right-0.5 bottom-0.5 grid h-[26px] w-[26px] place-items-center rounded-full border-[3px] border-white bg-warning-color text-[#383767]">
-          <LuCamera size={12} aria-hidden />
+          {locked ? (
+            <LuLock size={12} aria-hidden />
+          ) : (
+            <LuCamera size={12} aria-hidden />
+          )}
         </span>
       </button>
       <div

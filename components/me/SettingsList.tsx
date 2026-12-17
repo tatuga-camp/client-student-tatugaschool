@@ -8,6 +8,7 @@ import {
   LuExternalLink,
   LuGlobe,
   LuKeyRound,
+  LuLock,
   LuLogOut,
   LuMegaphone,
   LuPencil,
@@ -60,6 +61,8 @@ type Props = {
   settingsRef: React.RefObject<HTMLElement>;
   /** Text after "Notifications", e.g. "On". */
   notificationStatus: string;
+  /** The teacher locked names, photos and passwords. */
+  profileLocked: boolean;
   onEditName: () => void;
   onEditPhoto: () => void;
   onChangePassword: () => void;
@@ -74,6 +77,7 @@ export default function SettingsList({
   lang,
   settingsRef,
   notificationStatus,
+  profileLocked,
   onEditName,
   onEditPhoto,
   onChangePassword,
@@ -87,18 +91,21 @@ export default function SettingsList({
       tone: "blue",
       icon: <LuPencil />,
       label: profileLanguage.name(lang),
+      locked: profileLocked,
       onClick: onEditName,
     },
     {
       tone: "pink",
       icon: <LuCamera />,
       label: profileLanguage.profilePhoto(lang),
+      locked: profileLocked,
       onClick: onEditPhoto,
     },
     {
       tone: "amber",
       icon: <LuKeyRound />,
       label: profileLanguage.password(lang),
+      locked: profileLocked,
       onClick: onChangePassword,
     },
   ] as const;
@@ -115,7 +122,14 @@ export default function SettingsList({
           >
             <Tile tone={row.tone}>{row.icon}</Tile>
             <span className="flex-1">{row.label}</span>
-            <Chevron />
+            {row.locked ? (
+              <>
+                <span className="sr-only">{profileLanguage.locked(lang)}</span>
+                <LuLock aria-hidden className="text-[#9AA3B8]" size={16} />
+              </>
+            ) : (
+              <Chevron />
+            )}
           </button>
         ))}
       </section>

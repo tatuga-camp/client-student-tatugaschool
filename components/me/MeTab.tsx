@@ -1,6 +1,6 @@
 import React from "react";
 import { Toast } from "primereact/toast";
-import { LuBriefcase, LuChevronRight } from "react-icons/lu";
+import { LuBriefcase, LuChevronRight, LuLock } from "react-icons/lu";
 import {
   assignmentPageLanguage,
   careerLanguage,
@@ -40,6 +40,7 @@ import {
 } from "../../utils/careerReport";
 import { uploadFailure } from "../../utils/assignmentDetail";
 import { errorSwalContent } from "../../utils/errorSwal";
+import { isProfileLockedError } from "../../utils/profileEdit";
 import { getPushStatus, PushStatus } from "../../utils/notifications";
 import { isStandaloneApp } from "../../utils/pwaManifest";
 import { NotificationPromptSheet } from "../app/NotificationPromptSheet";
@@ -97,6 +98,7 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
     | "notifications"
     | "install"
     | "logout"
+    | "locked"
     | null
   >(null);
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
@@ -139,6 +141,13 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
     });
   };
 
+  const locked = currentStudent.isProfileLocked === true;
+  // Read the lock again too, so a class just unlocked opens on the next tap.
+  const showLocked = () => {
+    setSheet("locked");
+    void student.refetch();
+  };
+
   const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -169,6 +178,11 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
       showSavedToast();
     } catch (error) {
       console.error(error);
+      if (isProfileLockedError(error)) {
+        setPhotoFile(null);
+        showLocked();
+        return;
+      }
       // Storage refusing the photo replies in English: show the TH/EN line.
       const failure = errorSwalContent(
         uploadFailure(error, {
@@ -214,7 +228,10 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
   const strongest = careers.data
     ? summarizeSkills(careers.data.student.skills).strongest.slice(0, 2)
     : [];
-  const pick = () => fileInput.current?.click();
+  const pick = () => (locked ? showLocked() : fileInput.current?.click());
+  const editName = () => (locked ? showLocked() : setSheet("name"));
+  const changePassword = () =>
+    locked ? showLocked() : setSheet("password");
   const closeSheet = () => setSheet(null);
 
   return (
@@ -232,6 +249,7 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
         student={currentStudent}
         lang={lang}
         active={active}
+        locked={locked}
         onEditPhoto={pick}
         onOpenSettings={scrollToSettings}
       />
@@ -339,9 +357,10 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
             lang={lang}
             settingsRef={settingsRef}
             notificationStatus={notificationStatusText(pushStatus, lang)}
-            onEditName={() => setSheet("name")}
+            profileLocked={locked}
+            onEditName={editName}
             onEditPhoto={pick}
-            onChangePassword={() => setSheet("password")}
+            onChangePassword={changePassword}
             onOpenNotifications={() => setSheet("notifications")}
             // Inside the installed app there's nothing left to install.
             onInstallApp={inApp ? undefined : () => setSheet("install")}
@@ -384,6 +403,28 @@ export default function MeTab({ subjectId, active }: TabPaneProps) {
         subjectId={subjectId}
         lang={lang}
       />
+      <Sheet
+        open={sheet === "locked"}
+        onClose={closeSheet}
+        ariaLabel={profileLanguage.lockedTitle(lang)}
+      >
+        <div className="flex flex-col gap-3 pb-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[#383767]">
+            <LuLock aria-hidden size={18} />
+            {profileLanguage.lockedTitle(lang)}
+          </h2>
+          <p className="text-sm text-[#7A80A0]">
+            {profileLanguage.lockedBody(lang)}
+          </p>
+          <button
+            type="button"
+            onClick={closeSheet}
+            className="second-button border border-[#E3E8F0] font-bold"
+          >
+            {profileLanguage.gotIt(lang)}
+          </button>
+        </div>
+      </Sheet>
       <Sheet
         open={sheet === "logout"}
         onClose={closeSheet}

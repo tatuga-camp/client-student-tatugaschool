@@ -3,7 +3,7 @@ import { Sheet } from "../app/Sheet";
 import { profileLanguage, studentDataLanguage } from "../../data/languages";
 import { Language, Student } from "../../interfaces";
 import { useUpdateStudent } from "../../react-query";
-import { nameEditError } from "../../utils/profileEdit";
+import { isProfileLockedError, nameEditError } from "../../utils/profileEdit";
 
 type Props = {
   student: Student;
@@ -40,7 +40,11 @@ function EditNameSheet({ student, language, onClose, onSaved }: Props) {
       onSaved();
     } catch (err) {
       console.error(err);
-      setError(studentDataLanguage.somethingWentWrong(language));
+      setError(
+        isProfileLockedError(err)
+          ? profileLanguage.lockedBody(language)
+          : studentDataLanguage.somethingWentWrong(language),
+      );
     }
   };
 

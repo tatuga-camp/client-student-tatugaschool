@@ -9,6 +9,17 @@ export function nameEditError(name: {
   return blank ? "required" : null;
 }
 
+/** The teacher locked the class after this page was loaded. */
+export function isProfileLockedError(error: unknown): boolean {
+  const { statusCode, message } = (error ?? {}) as {
+    statusCode?: unknown;
+    message?: unknown;
+  };
+  return (
+    statusCode === 403 && String(message).includes("locked student profiles")
+  );
+}
+
 export function passwordChangeError(
   password: string,
   confirm: string,
