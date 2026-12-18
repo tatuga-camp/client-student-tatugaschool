@@ -19,7 +19,7 @@ import {
 } from "./answerDraft";
 import { PlayFinal } from "./PlayFinal";
 import { PlayItemSheet } from "./PlayItemSheet";
-import { isMemeRound, questionLabel } from "./playPrank";
+import { questionLabel } from "./playPrank";
 import { PrankNote } from "./PrankNote";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
@@ -408,7 +408,6 @@ export function LivePlay({
           }}
           onBlanks={(blanks) => setDraft({ ...draft, blanks, outcome: "idle" })}
           onSend={() => send(draft.picked, draft.blanks)}
-          memeBy={isMemeRound(you, state) ? (you.prank?.byName ?? null) : null}
           lang={lang}
         />
       );
@@ -492,7 +491,7 @@ export function LivePlay({
         open={itemOpen}
         onClose={() => setItemOpen(false)}
         phase={phase}
-        offer={you?.item ?? null}
+        holds={you?.item === true}
         loadTargets={loadTargets}
         useItem={useItem}
         onUsed={() => play("used")}

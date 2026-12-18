@@ -1,7 +1,7 @@
 // Pure helpers for being pranked: the meme round, the note's wording and the
 // question label of a repeating game. No React imports.
 import type { Language } from "../../interfaces";
-import type { LiveItemEvent, LiveState, LiveYou } from "../../interfaces/LiveQuiz";
+import type { LiveItemEvent, LiveState } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { formatPoints } from "./playItem";
 
@@ -12,18 +12,6 @@ export const FACE_COUNT = 6;
 export function repeatsGame(state: LiveState): boolean {
   const end = state.settings.end;
   return end === "TIME" || end === "POINTS";
-}
-
-/**
- * The question on screen is the pranked one: the prank is for this round and
- * the question has choice buttons (a fill-in is never a meme round).
- */
-export function isMemeRound(you: LiveYou | null, state: LiveState): boolean {
-  const prank = you?.prank;
-  if (!prank || prank.kind !== "meme") return false;
-  if (prank.questionIndex !== state.questionIndex) return false;
-  if (!state.question) return false;
-  return state.question.type !== "FILL_BLANK";
 }
 
 /** What was done to this player, naming who did it. */

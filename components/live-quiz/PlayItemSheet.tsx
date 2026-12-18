@@ -6,7 +6,6 @@ import type {
   LiveItemAck,
   LiveItemEvent,
   LiveItemKind,
-  LiveItemOffer,
   LiveItemUse,
   LiveTarget,
 } from "../../interfaces/LiveQuiz";
@@ -14,7 +13,6 @@ import { Sheet } from "../app/Sheet";
 import { LiveAvatar } from "./LiveAvatar";
 import { ITEM_STYLE } from "./itemStyle";
 import {
-  canPick,
   canTarget,
   createLatest,
   ITEM_KINDS,
@@ -46,7 +44,7 @@ export function PlayItemSheet({
   open,
   onClose,
   phase,
-  offer,
+  holds,
   loadTargets,
   useItem,
   onUsed,
@@ -54,9 +52,10 @@ export function PlayItemSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  /** Game phase; the sheet closes itself outside reveal/board. */
+  /** Game phase; the sheet closes itself outside play. */
   phase: string | null;
-  offer: LiveItemOffer | null;
+  /** The player holds an item (`you.item`). */
+  holds: boolean;
   loadTargets: () => Promise<LiveTarget[] | null>;
   useItem: (use: LiveItemUse) => Promise<LiveItemAck>;
   /** A use went through (plays the sound). */
@@ -98,14 +97,14 @@ export function PlayItemSheet({
     void reload();
   }, [open, reload]);
 
-  // `sending` holds the sheet open too: the fresh `you` (item: null) reaches
-  // the phone before the use's ack, and the confirmation must still show.
+  // `sending` holds the sheet open too: the fresh `you` (item: false) can
+  // reach the phone before the use's ack, and the confirmation must still show.
   useEffect(() => {
-    if (open && shouldCloseSheet(phase, offer, sheetHolding(sending, done))) onClose();
-  }, [open, phase, offer, sending, done, onClose]);
+    if (open && shouldCloseSheet(phase, holds, sheetHolding(sending, done))) onClose();
+  }, [open, phase, holds, sending, done, onClose]);
 
   const send = async () => {
-    if (!kind || !targetId || sending || !offer || !canPick(kind, offer)) return;
+    if (!kind || !targetId || sending || !holds) return;
     setSending(true);
     setMessage(null);
     const ack = await useItem({ kind, targetId });
@@ -124,7 +123,7 @@ export function PlayItemSheet({
   };
 
   const style = kind ? ITEM_STYLE[kind] : null;
-  const ready = !!kind && !!targetId && !sending && !!offer && canPick(kind, offer);
+  const ready = !!kind && !!targetId && !sending && holds;
 
   return (
     <Sheet open={open} onClose={onClose} ariaLabel={t.itemSheetTitle(lang)}>
@@ -154,13 +153,12 @@ export function PlayItemSheet({
             <div className="flex flex-col gap-2">
               {ITEM_KINDS.map((k) => {
                 const s = ITEM_STYLE[k];
-                const enabled = !!offer && canPick(k, offer);
                 const chosen = kind === k;
                 return (
                   <button
                     key={k}
                     type="button"
-                    disabled={!enabled || sending}
+                    disabled={!holds || sending}
                     aria-pressed={chosen}
                     onClick={() => setKind(k)}
                     style={{
@@ -178,9 +176,7 @@ export function PlayItemSheet({
                     <span className="min-w-0">
                       <b className="block text-sm">{KIND_NAME[k](lang)}</b>
                       <span className="block text-xs text-icon-color/70">
-                        {k === "meme" && offer && !offer.memeOk
-                          ? t.itemMemeOff(lang)
-                          : KIND_HINT[k](lang)}
+                        {KIND_HINT[k](lang)}
                       </span>
                     </span>
                   </button>

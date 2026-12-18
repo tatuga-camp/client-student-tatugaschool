@@ -4,7 +4,6 @@ import {
   countedScore,
   notePoints,
   FACE_COUNT,
-  isMemeRound,
   memeFaceIndex,
   prankText,
   questionLabel,
@@ -14,7 +13,6 @@ import type {
   LiveItemEvent,
   LiveQuestion,
   LiveState,
-  LiveYou,
 } from "../../interfaces/LiveQuiz";
 
 const question = (type: LiveQuestion["type"] = "SINGLE"): LiveQuestion => ({
@@ -27,7 +25,7 @@ const question = (type: LiveQuestion["type"] = "SINGLE"): LiveQuestion => ({
   buttonsOk: true,
 });
 
-const state = (over: Partial<LiveState> = {}, end?: "ONCE" | "TIME" | "POINTS"): LiveState => ({
+const state = (over: Partial<LiveState> = {}, end?: "TIME" | "POINTS"): LiveState => ({
   gameId: "g",
   title: "t",
   phase: "open",
@@ -55,53 +53,14 @@ const state = (over: Partial<LiveState> = {}, end?: "ONCE" | "TIME" | "POINTS"):
   ...over,
 });
 
-const you = (prank: LiveYou["prank"]): LiveYou => ({
-  playerId: "p1",
-  name: "Ann",
-  photo: "",
-  gameScore: 100,
-  place: 1,
-  gapToNext: null,
-  nextName: null,
-  last: null,
-  answeredCurrent: false,
-  prank,
-});
-
-const prank = { kind: "meme" as const, byName: "Mali", questionIndex: 3 };
-
 const event = (over: Partial<LiveItemEvent> = {}): LiveItemEvent => ({
   id: "e1",
   kind: "steal",
   by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 300 },
   to: { playerId: "p1", name: "Ann", photo: "", before: 500, after: 300 },
   amount: 200,
-  questionIndex: 2,
   at: 1,
   ...over,
-});
-
-test("isMemeRound: prank for the round on screen, not a fill-in", () => {
-  assert.equal(isMemeRound(you(prank), state()), true);
-});
-
-test("isMemeRound: no prank, no you, or a missing field (old server)", () => {
-  assert.equal(isMemeRound(null, state()), false);
-  assert.equal(isMemeRound(you(null), state()), false);
-  assert.equal(isMemeRound(you(undefined), state()), false);
-});
-
-test("isMemeRound: another round is not a meme round", () => {
-  assert.equal(isMemeRound(you(prank), state({ questionIndex: 4 })), false);
-  assert.equal(isMemeRound(you({ ...prank, questionIndex: 2 }), state()), false);
-});
-
-test("isMemeRound: a fill-in question is never a meme round", () => {
-  assert.equal(isMemeRound(you(prank), state({ question: question("FILL_BLANK") })), false);
-});
-
-test("isMemeRound: no question on screen is not a meme round", () => {
-  assert.equal(isMemeRound(you(prank), state({ question: null })), false);
 });
 
 test("prankText: names the prankster for each kind, in both languages", () => {
@@ -149,10 +108,10 @@ test("memeFaceIndex: survives a negative input", () => {
   assert.ok(i >= 0 && i < FACE_COUNT);
 });
 
-test("repeatsGame: TIME and POINTS repeat, ONCE and missing do not", () => {
+test("repeatsGame: TIME and POINTS repeat, a missing or null end does not", () => {
   assert.equal(repeatsGame(state({}, "TIME")), true);
   assert.equal(repeatsGame(state({}, "POINTS")), true);
-  assert.equal(repeatsGame(state({}, "ONCE")), false);
+  assert.equal(repeatsGame(state({ settings: { ...state().settings, end: null } })), false);
   assert.equal(repeatsGame(state()), false);
 });
 

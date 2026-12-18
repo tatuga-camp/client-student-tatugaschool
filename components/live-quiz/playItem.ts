@@ -5,7 +5,6 @@ import type {
   LiveItemAck,
   LiveItemEvent,
   LiveItemKind,
-  LiveItemOffer,
   LiveTarget,
 } from "../../interfaces/LiveQuiz";
 
@@ -23,12 +22,6 @@ export const ITEM_KINDS: readonly LiveItemKind[] = ["meme", "swap", "steal"];
 export const SHEET_BUTTON_CLASS = "chunky-btn h-12 w-full shrink-0";
 
 type Refusal = Extract<LiveItemAck, { ok: false }>["reason"];
-
-/** A kind can be chosen now; meme only when the next question can take it. */
-export function canPick(kind: LiveItemKind, offer: LiveItemOffer): boolean {
-  if (!offer.usable) return false;
-  return kind === "meme" ? offer.memeOk : true;
-}
 
 /** A shielded player was already hit in this pause. */
 export function canTarget(t: LiveTarget): boolean {
@@ -85,23 +78,22 @@ export function scoreChange(event: LiveItemEvent): string | null {
 }
 
 /**
- * The item sheet closes by itself when the game moves on (phase is not
- * reveal/board) or the offer is gone or unusable.
+ * The item sheet closes by itself when the game leaves `play` or the item is
+ * gone.
  *
  * `holding` is true while a use is in flight or its success view shows. The
- * server clears the item and sends a fresh `you` (item: null) before the use's
- * ack arrives, so the offer goes away while the use is still being sent; the
- * sheet must stay open for the ack and its confirmation. A phase change still
- * closes it.
+ * use's ack carries a fresh `you` (item: false), so the item goes away as the
+ * use lands; the sheet must stay open for its confirmation. A phase change
+ * still closes it.
  */
 export function shouldCloseSheet(
   phase: string | null,
-  offer: LiveItemOffer | null,
+  holds: boolean,
   holding: boolean,
 ): boolean {
-  if (phase !== "reveal" && phase !== "board") return true;
+  if (phase !== "play") return true;
   if (holding) return false;
-  return !offer || !offer.usable;
+  return !holds;
 }
 
 /** The sheet holds itself open while a use is in flight or its result shows. */

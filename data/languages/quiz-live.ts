@@ -281,8 +281,6 @@ export const quizLiveLanguage = {
     language === "th" ? "คะแนนของคุณกับเพื่อนสลับกัน" : "You and them trade scores",
   itemStealHint: (language: Language) =>
     language === "th" ? "ดึง 200 คะแนนจากเพื่อน" : "Take up to 200 points from them",
-  itemMemeOff: (language: Language) =>
-    language === "th" ? "ไม่มีคำถามถัดไปที่ใช้ได้" : "No next question can take it",
   itemUseOn: (language: Language) => (language === "th" ? "ใช้กับ" : "Use it on"),
   itemNoTargets: (language: Language) =>
     language === "th" ? "ยังไม่มีเพื่อนให้เลือก" : "No one to pick yet",
