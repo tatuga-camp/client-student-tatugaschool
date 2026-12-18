@@ -9,6 +9,7 @@ import {
   refusalText,
   usedText,
   ITEM_KINDS,
+  SHEET_BUTTON_CLASS,
 } from "./playItem";
 import type { LiveItemEvent, LiveTarget } from "../../interfaces/LiveQuiz";
 
@@ -133,4 +134,13 @@ test("createLatest only treats the newest request as current", () => {
   const b = l.next();
   assert.equal(l.isCurrent(a), false);
   assert.equal(l.isCurrent(b), true);
+});
+
+test("sheet buttons keep a 44px+ touch target inside the flex column", () => {
+  const cls = SHEET_BUTTON_CLASS.split(/\s+/);
+  // .chunky-btn alone is 42px, and the 70dvh flex column shrinks it further
+  // on a 360x640 phone unless it opts out of shrinking.
+  assert.ok(cls.includes("chunky-btn"));
+  assert.ok(cls.includes("h-12"), "h-12 = 48px, over the 44px target");
+  assert.ok(cls.includes("shrink-0"), "flex must not squeeze the button");
 });

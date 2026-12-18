@@ -11,6 +11,11 @@ import type {
 
 export const ITEM_KINDS: readonly LiveItemKind[] = ["meme", "swap", "steal"];
 
+/** The sheet's send and Close buttons. `.chunky-btn` is only 42px, and the
+ *  sheet is a 70dvh flex column that squeezes it on a small phone, so it is
+ *  made 48px tall and told not to shrink (44px touch-target rule). */
+export const SHEET_BUTTON_CLASS = "chunky-btn h-12 w-full shrink-0";
+
 type Refusal = Extract<LiveItemAck, { ok: false }>["reason"];
 
 /** A kind can be chosen now; meme only when the next question can take it. */

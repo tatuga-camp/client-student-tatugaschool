@@ -19,6 +19,7 @@ import {
   createLatest,
   ITEM_KINDS,
   refusalText,
+  SHEET_BUTTON_CLASS,
   sheetHolding,
   shouldCloseSheet,
   usedText,
@@ -145,7 +146,7 @@ export function PlayItemSheet({
                 {done.by.before} → {done.by.after}
               </p>
             )}
-            <button type="button" onClick={onClose} className="chunky-btn w-full">
+            <button type="button" onClick={onClose} className={SHEET_BUTTON_CLASS}>
               {t.itemClose(lang)}
             </button>
           </div>
@@ -243,7 +244,7 @@ export function PlayItemSheet({
               onClick={send}
               disabled={!ready}
               style={ready && style ? { backgroundColor: style.color, boxShadow: "0 4px 0 rgba(0,0,0,0.25)" } : undefined}
-              className="chunky-btn w-full disabled:opacity-50"
+              className={`${SHEET_BUTTON_CLASS} disabled:opacity-50`}
             >
               {sending
                 ? t.itemSending(lang)
