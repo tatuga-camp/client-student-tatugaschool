@@ -4,10 +4,19 @@ import type {
   LiveAnswer,
   LiveAnswerAck,
   LiveFinal,
+  LiveItemAck,
+  LiveItemEvent,
+  LiveItemUse,
+  LivePlayAnswer,
+  LivePlayAnswerAck,
+  LivePlayNextAck,
   LiveReveal,
   LiveState,
+  LiveTarget,
+  LiveTargetsAck,
   LiveYou,
 } from "../../interfaces/LiveQuiz";
+import { keepNewerYou } from "./playSelfView";
 
 export type LivePlayerStatus =
   | "connecting"
@@ -24,11 +33,17 @@ type ServerToClient = {
   reveal: (reveal: LiveReveal) => void;
   final: (final: LiveFinal) => void;
   kicked: (payload: Record<string, never>) => void;
+  item: (event: LiveItemEvent) => void;
 };
 
 type ClientToServer = {
   answer: (answer: LiveAnswer, ack: (result: LiveAnswerAck) => void) => void;
   leave: (payload: Record<string, never>, ack: (result: { ok: boolean }) => void) => void;
+  "item:targets": (payload: Record<string, never>, ack: (result: LiveTargetsAck) => void) => void;
+  "item:use": (use: LiveItemUse, ack: (result: LiveItemAck) => void) => void;
+  "play:next": (payload: Record<string, never>, ack: (result: LivePlayNextAck) => void) => void;
+  "play:answer": (answer: LivePlayAnswer, ack: (result: LivePlayAnswerAck) => void) => void;
+  "play:time": (payload: Record<string, never>, ack: (result: { ok: boolean }) => void) => void;
 };
 
 type PlayerSocket = Socket<ServerToClient, ClientToServer>;
@@ -47,6 +62,16 @@ const MAX_SENDS = 2;
 
 // How long one send waits for the server's acknowledgement.
 const ACK_TIMEOUT_MS = 10_000;
+
+// How long asking for targets or using an item waits for the server. An item
+// is never sent again by the hook: a second send could not do harm (the
+// server answers `none`), but the screen decides whether to try again.
+export const ITEM_ACK_TIMEOUT_MS = 5_000;
+
+// How long a Play request (open the next question, send an answer, time up)
+// waits for the server. None is re-sent by the hook: the loop on the screen
+// asks again, and the server refuses a second answer for a round with `round`.
+export const PLAY_ACK_TIMEOUT_MS = 5_000;
 
 // Signing out waits this long at most for the server to take the player out.
 export const LEAVE_TIMEOUT_MS = 2_000;
@@ -117,6 +142,31 @@ export function useLiveQuizPlayer(ticket: string | null): {
    */
   leave(): Promise<void>;
   /**
+   * Play style: the latest `item` event that names this player as the one who
+   * used it (`by`) or the victim (`to`); null until there is one.
+   */
+  itemEvent: LiveItemEvent | null;
+  /** Play style: the players this one can use an item on; null on a refusal, a timeout or no connection. */
+  loadTargets(): Promise<LiveTarget[] | null>;
+  /**
+   * Play style: use the held item. A timeout or no connection is
+   * `{ ok: false, reason: 'busy' }`; nothing is re-sent automatically.
+   */
+  useItem(use: LiveItemUse): Promise<LiveItemAck>;
+  /**
+   * Play style: open this player's current question (the same one again
+   * after a reload). A timeout or no connection is `{ ok: false, reason: 'busy' }`.
+   */
+  playNext(): Promise<LivePlayNextAck>;
+  /**
+   * Play style: answer the open question of `a.round`. A second call for the
+   * same round while the first waits gets the same ack. A timeout or no
+   * connection is `{ ok: false, reason: 'busy' }`; nothing is re-sent.
+   */
+  playAnswer(a: LivePlayAnswer): Promise<LivePlayAnswerAck>;
+  /** Play style: this phone's clock reached `endsAt`. True once the game is at final or later. */
+  timeUp(): Promise<boolean>;
+  /**
    * The server dropped this ticket's socket before any state arrived: most
    * likely a game that has ended. The hook still retries; a screen holding
    * a ticket from an earlier visit can give up at once instead.
@@ -130,9 +180,15 @@ export function useLiveQuizPlayer(ticket: string | null): {
   const [final, setFinal] = useState<LiveFinal | null>(null);
   const [offset, setOffset] = useState(0);
   const [droppedBeforeState, setDroppedBeforeState] = useState(false);
+  const [itemEvent, setItemEvent] = useState<LiveItemEvent | null>(null);
 
   const socketRef = useRef<PlayerSocket | null>(null);
   const pendingRef = useRef<Pending | null>(null);
+  // The Play answer on its way, so a double tap sends it once.
+  const playAnswerRef = useRef<{ round: number; promise: Promise<LivePlayAnswerAck> } | null>(null);
+  // Who this ticket plays as, from the server's `you` (pushed or in an ack):
+  // an item event that names neither side as this player is not ours.
+  const playerIdRef = useRef<string | null>(null);
   const retryRef = useRef<() => void>(() => {});
   // Set once the connection is over for good (or there is none): an answer
   // tapped after that settles at once, as nothing will ever acknowledge it.
@@ -186,6 +242,9 @@ export function useLiveQuizPlayer(ticket: string | null): {
     setReveal(null);
     setFinal(null);
     setDroppedBeforeState(false);
+    setItemEvent(null);
+    playerIdRef.current = null;
+    playAnswerRef.current = null;
     endedRef.current = ticket ? null : "phase";
     if (!ticket) return;
 
@@ -341,7 +400,19 @@ export function useLiveQuizPlayer(ticket: string | null): {
         settle(pending, { ok: false, reason: "phase" });
       }
     });
-    socket.on("you", setYou);
+    socket.on("you", (next) => {
+      playerIdRef.current = next.playerId;
+      // A pushed place update read before this phone's own answer landed
+      // would put its round and item back: keep the newer one.
+      setYou((current) => keepNewerYou(current, next));
+    });
+    socket.on("item", (event) => {
+      const playerId = playerIdRef.current;
+      if (!playerId) return;
+      if (event.by.playerId !== playerId && event.to.playerId !== playerId) return;
+      // The same event twice (a re-sent emit) keeps the copy already shown.
+      setItemEvent((shown) => (shown?.id === event.id ? shown : event));
+    });
     socket.on("reveal", setReveal);
     socket.on("final", setFinal);
     socket.on("kicked", () => {
@@ -410,5 +481,112 @@ export function useLiveQuizPlayer(ticket: string | null): {
     });
   }, []);
 
-  return { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState };
+  const loadTargets = useCallback((): Promise<LiveTarget[] | null> => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      socket
+        .timeout(ITEM_ACK_TIMEOUT_MS)
+        .emit("item:targets", {}, (err, ack) => {
+          resolve(!err && ack?.ok ? ack.targets : null);
+        });
+    });
+  }, []);
+
+  // A `you` inside an ack replaces the hook's, unless the ticket changed
+  // since the request went out (an older server's ack may carry none).
+  const takeYou = useCallback((socket: PlayerSocket, next: LiveYou | undefined) => {
+    if (!next || socketRef.current !== socket) return;
+    playerIdRef.current = next.playerId;
+    setYou(next);
+  }, []);
+
+  const useItem = useCallback(
+    (use: LiveItemUse): Promise<LiveItemAck> => {
+      const busy: LiveItemAck = { ok: false, reason: "busy" };
+      const socket = socketRef.current;
+      // Only while connected: socket.io would otherwise buffer the emit and
+      // send it on its own after a reconnect.
+      if (!socket?.connected) return Promise.resolve(busy);
+      return new Promise((resolve) => {
+        socket
+          .timeout(ITEM_ACK_TIMEOUT_MS)
+          .emit("item:use", use, (err, ack) => {
+            if (err || !ack) return resolve(busy);
+            if (ack.ok) takeYou(socket, ack.you);
+            resolve(ack);
+          });
+      });
+    },
+    [takeYou],
+  );
+
+  const playNext = useCallback((): Promise<LivePlayNextAck> => {
+    if (endedRef.current === "kicked") return Promise.resolve({ ok: false, reason: "kicked" });
+    const busy: LivePlayNextAck = { ok: false, reason: "busy" };
+    const socket = socketRef.current;
+    if (!socket?.connected) return Promise.resolve(busy);
+    return new Promise((resolve) => {
+      socket
+        .timeout(PLAY_ACK_TIMEOUT_MS)
+        .emit("play:next", {}, (err, ack) => {
+          if (err || !ack) return resolve(busy);
+          if (ack.ok) takeYou(socket, ack.you);
+          resolve(ack);
+        });
+    });
+  }, [takeYou]);
+
+  const playAnswer = useCallback(
+    (a: LivePlayAnswer): Promise<LivePlayAnswerAck> => {
+      if (endedRef.current === "kicked") return Promise.resolve({ ok: false, reason: "kicked" });
+      const waiting = playAnswerRef.current;
+      if (waiting && waiting.round === a.round) return waiting.promise;
+      const busy: LivePlayAnswerAck = { ok: false, reason: "busy" };
+      const socket = socketRef.current;
+      if (!socket?.connected) return Promise.resolve(busy);
+      const promise = new Promise<LivePlayAnswerAck>((resolve) => {
+        socket
+          .timeout(PLAY_ACK_TIMEOUT_MS)
+          .emit("play:answer", a, (err, ack) => {
+            if (playAnswerRef.current?.promise === promise) playAnswerRef.current = null;
+            if (err || !ack) return resolve(busy);
+            if (ack.ok) takeYou(socket, ack.you);
+            resolve(ack);
+          });
+      });
+      playAnswerRef.current = { round: a.round, promise };
+      return promise;
+    },
+    [takeYou],
+  );
+
+  const timeUp = useCallback((): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      socket
+        .timeout(PLAY_ACK_TIMEOUT_MS)
+        .emit("play:time", {}, (err, ack) => resolve(!err && ack?.ok === true));
+    });
+  }, []);
+
+  return {
+    status,
+    state,
+    you,
+    reveal,
+    final,
+    offset,
+    answer,
+    retry,
+    leave,
+    droppedBeforeState,
+    itemEvent,
+    loadTargets,
+    useItem,
+    playNext,
+    playAnswer,
+    timeUp,
+  };
 }

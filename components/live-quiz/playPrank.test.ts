@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  countedScore,
+  notePoints,
+  FACE_COUNT,
+  memeByFor,
+  memeFaceIndex,
+  prankText,
+} from "./playPrank";
+import type { LiveItemEvent, LivePlayTurn, LiveQuestion } from "../../interfaces/LiveQuiz";
+
+const turn = (type: LiveQuestion["type"], meme: LivePlayTurn["meme"]): LivePlayTurn => ({
+  round: 4,
+  question: {
+    index: 0,
+    type,
+    prompt: "p",
+    attachment: null,
+    choices: [],
+    blankCount: type === "FILL_BLANK" ? 1 : 0,
+    buttonsOk: true,
+  },
+  openedAt: 0,
+  deadlineAt: 20_000,
+  serverNow: 0,
+  meme,
+});
+
+test("memeByFor: the prankster's name from turn.meme, never on a FILL_BLANK", () => {
+  assert.equal(memeByFor(turn("SINGLE", { byName: "Mali" })), "Mali");
+  assert.equal(memeByFor(turn("MULTIPLE", { byName: "Mali" })), "Mali");
+  assert.equal(memeByFor(turn("SINGLE", null)), null);
+  assert.equal(memeByFor(turn("FILL_BLANK", { byName: "Mali" })), null);
+  assert.equal(memeByFor(null), null);
+});
+
+const event = (over: Partial<LiveItemEvent> = {}): LiveItemEvent => ({
+  id: "e1",
+  kind: "steal",
+  by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 300 },
+  to: { playerId: "p1", name: "Ann", photo: "", before: 500, after: 300 },
+  amount: 200,
+  at: 1,
+  ...over,
+});
+
+test("prankText: names the prankster for each kind, in both languages", () => {
+  for (const lang of ["en", "th"] as const) {
+    const lines = [
+      prankText(event(), lang),
+      prankText(event({ kind: "swap", amount: 0 }), lang),
+      prankText(event({ kind: "meme", amount: 0 }), lang),
+    ];
+    for (const line of lines) assert.ok(line.includes("Mali"), line);
+    assert.equal(new Set(lines).size, 3);
+  }
+  assert.equal(prankText(event(), "en"), "Mali stole 200 points from you");
+});
+
+test("prankText: a steal that found nothing says so, never 0 points", () => {
+  const line = prankText(event({ amount: 0 }), "en");
+  assert.ok(!line.includes("0 points"), line);
+  assert.ok(line.includes("Mali"));
+});
+
+test("memeFaceIndex: always 0 to 5, steady for the same input", () => {
+  for (let round = 0; round < 30; round++) {
+    for (let choice = 0; choice < 12; choice++) {
+      const i = memeFaceIndex(round, choice);
+      assert.ok(Number.isInteger(i) && i >= 0 && i < FACE_COUNT);
+      assert.equal(i, memeFaceIndex(round, choice));
+    }
+  }
+});
+
+test("memeFaceIndex: six buttons in a round show six different faces", () => {
+  for (let round = 0; round < 12; round++) {
+    const faces = new Set(Array.from({ length: 6 }, (_, c) => memeFaceIndex(round, c)));
+    assert.equal(faces.size, 6);
+  }
+});
+
+test("memeFaceIndex: the faces change from round to round", () => {
+  assert.notEqual(memeFaceIndex(0, 0), memeFaceIndex(1, 0));
+});
+
+test("memeFaceIndex: survives a negative input", () => {
+  const i = memeFaceIndex(-3, -1);
+  assert.ok(i >= 0 && i < FACE_COUNT);
+});
+
+test("countedScore: runs from before to after and lands exactly", () => {
+  assert.equal(countedScore(500, 300, 0), 500);
+  assert.equal(countedScore(500, 300, 0.5), 400);
+  assert.equal(countedScore(500, 300, 1), 300);
+  assert.equal(countedScore(500, 300, 2), 300);
+  assert.equal(countedScore(100, 300.5, 1), 300.5);
+  assert.equal(countedScore(100, 300, -1), 100);
+});
+
+test("notePoints: steal and swap show numbers, meme does not", () => {
+  assert.equal(notePoints(event()), true);
+  assert.equal(notePoints(event({ kind: "swap" })), true);
+  assert.equal(notePoints(event({ kind: "meme" })), false);
+});

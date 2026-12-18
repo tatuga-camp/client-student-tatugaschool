@@ -7,6 +7,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
+  LivePlayTurn,
   LiveQuestion,
   LiveReveal,
   LiveState,
@@ -20,6 +21,7 @@ import { PlaySent } from "./PlaySent";
 import { PlayWatch } from "./PlayWatch";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayIntro } from "./PlayIntro";
+import { PrankNote } from "./PrankNote";
 import { PlayFinal } from "./PlayFinal";
 import { ReconnectStrip } from "./ReconnectStrip";
 import { liveAvatarMood } from "./LiveAvatar";
@@ -578,4 +580,235 @@ test("PlayResult: scored zero without answering reads as no answer, not wrong", 
   assert.match(html, /No answer/);
   assert.doesNotMatch(html, /Not this time/);
   assert.doesNotMatch(html, /lq-shake/);
+});
+
+test("PlayChoices meme: faces replace text and pictures, letters and colours stay", () => {
+  const q = question({
+    choices: [
+      { text: "Mercury", imageUrl: "https://x/a.png" },
+      { text: "Venus", imageUrl: null },
+      { text: "Earth", imageUrl: null },
+      { text: "Mars", imageUrl: null },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: q, picked: [], onTap: noop, locked: false, lettersOnly: false, meme: true, round: 2, lang: "en" }),
+  );
+  assert.equal((html.match(/<svg/g) ?? []).length, 4);
+  for (const text of ["Mercury", "Venus", "Earth", "Mars"]) assert.ok(!html.includes(text), text);
+  assert.ok(!html.includes("a.png"));
+  for (const letter of ["A", "B", "C", "D"]) assert.ok(html.includes(`>${letter}<`), letter);
+  assert.ok(html.includes('aria-label="Choice A"'), "the label is the letter only");
+});
+
+test("PlayChoices without meme still shows the choice text", () => {
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: question(), picked: [], onTap: noop, locked: false, lettersOnly: false, lang: "en" }),
+  );
+  assert.ok(html.includes("Choice text 0"));
+  assert.ok(!html.includes("<svg"));
+});
+
+const playTurn = (q: LiveQuestion, meme: LivePlayTurn["meme"] = null): LivePlayTurn => ({
+  round: 5,
+  question: q,
+  openedAt: 0,
+  deadlineAt: 20_000,
+  serverNow: 0,
+  meme,
+});
+
+test("PlayQuestion: a Play turn with a meme names who did it and shows faces", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({ phase: "play", question: null, openedAt: null, deadlineAt: null }),
+      question: q,
+      turn: playTurn(q, { byName: "Mali" }),
+      now: 0,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      lang: "en",
+    })),
+  );
+  assert.ok(html.includes("Mali sent you meme answers"));
+  assert.ok(html.includes("<svg"));
+  assert.ok(!html.includes("Choice text 0"));
+  assert.ok(html.includes("Which planet is closest to the Sun?"), "the prompt is not hidden");
+});
+
+test("PlayQuestion: a Play turn's own clock drives the timer bar", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({ phase: "play", question: null, openedAt: null, deadlineAt: null }),
+      question: q,
+      turn: playTurn(q),
+      now: 10_000,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      lang: "en",
+    })),
+  );
+  assert.match(html, /scaleX\(0\.5\)/);
+  assert.ok(html.includes("Choice text 0"), "no meme: real texts");
+});
+
+test("PlayQuestion: a Play turn always shows the question on the phone", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({
+        phase: "play",
+        question: null,
+        settings: { ...state().settings, style: "PLAY", questionOnPhones: false },
+      }),
+      question: q,
+      turn: playTurn(q),
+      now: 0,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      lang: "en",
+    })),
+  );
+  assert.doesNotMatch(html, /Read the question on the big screen/);
+  assert.ok(html.includes("Which planet is closest to the Sun?"));
+});
+
+test("PrankNote: names the prankster, shows the victim and the new score", () => {
+  const event = {
+    id: "e1",
+    kind: "steal" as const,
+    by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 300 },
+    to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 300 },
+    amount: 200,
+    at: 1,
+  };
+  const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "en" }));
+  assert.ok(html.includes("Mali stole 200 points from you"));
+  assert.ok(html.includes("You got pranked!"));
+  assert.ok(html.includes(">N<"), "the name initial stands in for a missing picture");
+  assert.ok(html.includes("Your points"), "the count starts from the old score (500) and runs down");
+  assert.ok(html.includes("OK"));
+});
+
+test("PrankNote: a meme shows no points line", () => {
+  const event = {
+    id: "e2",
+    kind: "meme" as const,
+    by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 100 },
+    to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 500 },
+    amount: 0,
+    at: 1,
+  };
+  const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "th" }));
+  assert.ok(html.includes("Mali"));
+  assert.ok(!html.includes("คะแนนของคุณ"));
+});
+
+// ---- pranks and meme edges ----
+
+const memeProps = (q: LiveQuestion, meme: LivePlayTurn["meme"]) => ({
+  state: state({ phase: "play", question: null }),
+  question: q,
+  turn: playTurn(q, meme),
+  now: 0,
+  offset: 0,
+  draft: { picked: [], blanks: [], sending: false, failed: false },
+  ready: false,
+  onTap: noop,
+  onBlanks: noop,
+  onSend: noop,
+  lang: "en" as const,
+});
+
+test("PlayQuestion: no meme shows the real choice text and no prank line", () => {
+  const q = question();
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, null))));
+  assert.ok(html.includes("Choice text 0"));
+  assert.ok(!html.includes("sent you meme answers"));
+  assert.ok(!html.includes("<svg"));
+});
+
+test("PlayQuestion: a FILL_BLANK never draws meme faces even if a meme leaks in", () => {
+  const q = question({ type: "FILL_BLANK", blankCount: 2, choices: [], buttonsOk: false });
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, { byName: "Mali" }))));
+  assert.ok(!html.includes("sent you meme answers"));
+  assert.ok(!html.includes("<svg"));
+});
+
+test("PlayChoices meme: a picture-only choice also loses its picture; MULTIPLE keeps its tick box", () => {
+  const q = question({
+    type: "MULTIPLE",
+    choices: [
+      { text: "", imageUrl: "https://x/p1.png" },
+      { text: "", imageUrl: "https://x/p2.png" },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: q, picked: [0], onTap: noop, locked: false, lettersOnly: false, meme: true, round: 0, lang: "en" }),
+  );
+  assert.ok(!html.includes("p1.png") && !html.includes("p2.png"));
+  assert.equal((html.match(/aria-label="Choice [AB]"/g) ?? []).length, 2);
+  assert.ok(html.includes('aria-pressed="true"'));
+});
+
+test("PlayChoices meme: with the question off phones it is letters only, no faces", () => {
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: question(), picked: [], onTap: noop, locked: false, lettersOnly: true, meme: true, round: 1, lang: "en" }),
+  );
+  assert.ok(!html.includes("<svg"));
+  assert.ok(html.includes(">A<"));
+});
+
+test("PlayChoices meme: faces differ between rounds for the same button", () => {
+  const face = (round: number) =>
+    renderToStaticMarkup(
+      h(PlayChoices, { question: question({ choices: choices(2) }), picked: [], onTap: noop, locked: false, lettersOnly: false, meme: true, round, lang: "en" }),
+    );
+  assert.notEqual(face(0), face(1));
+});
+
+const ev = (kind: "steal" | "swap" | "meme", amount: number, before: number, after: number) => ({
+  id: `e-${kind}`,
+  kind,
+  by: { playerId: "p2", name: "Mali", photo: "", before: 0, after: 0 },
+  to: { playerId: "p1", name: "Nida", photo: "", before, after },
+  amount,
+  at: 1,
+});
+
+test("PrankNote: a swap names the prankster and shows a points line", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("swap", 0, 500, 120), onDone: noop, lang: "en" }));
+  assert.ok(html.includes("Mali swapped points with you"));
+  assert.ok(html.includes("Your points"));
+});
+
+test("PrankNote: a steal from a player with nothing never says '0 points'", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 0, 0, 0), onDone: noop, lang: "en" }));
+  assert.ok(!html.includes("stole 0"));
+  assert.ok(html.includes("Mali"));
+});
+
+test("PrankNote: the score has thousands separators, like the place card", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("swap", 0, 1629, 2113), onDone: noop, lang: "en" }));
+  assert.ok(html.includes("1,629"), html);
+  assert.ok(!html.includes(">1629<"));
+});
+
+test("PrankNote: Thai wording for a steal", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 200, 500, 300), onDone: noop, lang: "th" }));
+  assert.ok(html.includes("Mali ขโมย 200 คะแนนจากคุณ"));
 });

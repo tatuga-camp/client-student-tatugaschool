@@ -10,7 +10,7 @@ import type { PhoneSound } from "./sound/liveSfx";
 const CONFETTI_COLORS = ["#FFCD1B", "#F04438", "#27AE60", "#FFFFFF", "#569DF8"];
 
 /** A one-shot burst of paper bits over the result (hidden for reduced motion). */
-function Confetti() {
+export function Confetti() {
   const bits = useMemo(
     () =>
       Array.from({ length: 26 }, (_, i) => ({
@@ -33,21 +33,21 @@ function Confetti() {
   );
 }
 
-const TONE_TAG: Record<ResultTone, string> = {
+export const TONE_TAG: Record<ResultTone, string> = {
   right: "bg-success-color/15 text-success-color",
   partial: "bg-warning-color/25 text-icon-color",
   wrong: "bg-error-color/10 text-error-color",
   none: "bg-icon-color/10 text-icon-color/70",
 };
 
-const TONE_POINTS: Record<ResultTone, string> = {
+export const TONE_POINTS: Record<ResultTone, string> = {
   right: "text-success-color",
   partial: "text-primary-color",
   wrong: "text-icon-color/60",
   none: "text-icon-color/60",
 };
 
-function toneLabel(tone: ResultTone, lang: Language): string {
+export function toneLabel(tone: ResultTone, lang: Language): string {
   switch (tone) {
     case "right":
       return t.correct(lang);

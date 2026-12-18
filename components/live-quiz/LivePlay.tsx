@@ -17,10 +17,15 @@ import {
   timeRanOut,
   toggleChoice,
 } from "./answerDraft";
+import { HeaderIconButton } from "./HeaderIconButton";
 import { PlayFinal } from "./PlayFinal";
+import { PlayItemSheet } from "./PlayItemSheet";
+import { PrankNote } from "./PrankNote";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
+import { PlaySelf } from "./PlaySelf";
+import { playNeverPlayed } from "./playSelfView";
 import { PlaySent } from "./PlaySent";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayWatch } from "./PlayWatch";
@@ -28,6 +33,7 @@ import { ReconnectStrip } from "./ReconnectStrip";
 import { SwitchStudentSheet } from "./SwitchStudentSheet";
 import { usePhoneSound } from "./sound/usePhoneSound";
 import { useLiveQuizPlayer } from "./useLiveQuizPlayer";
+import { useNow } from "./useNow";
 import { useWakeLock } from "./useWakeLock";
 
 /** What this phone has picked or typed for one question, and how sending went. */
@@ -50,20 +56,8 @@ const emptyDraft = (question: number): Draft => ({
   outcome: "idle",
 });
 
-// Phases drawn on the blue question background.
-const BLUE_PHASES = new Set<LiveState["phase"]>(["intro", "watch", "open", "closed"]);
-
-/** Ticks while `active`, for the timer. */
-function useNow(active: boolean, everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(id);
-  }, [active, everyMs]);
-  return now;
-}
+// Phases drawn on the blue question background (play: the Play loop).
+const BLUE_PHASES = new Set<LiveState["phase"]>(["intro", "watch", "open", "closed", "play"]);
 
 function Header({
   state,
@@ -127,28 +121,26 @@ function Header({
           {t.liveTag(lang)}
         </span>
       ) : null}
-      <button
-        type="button"
-        onClick={() => onMute(!muted)}
-        aria-label={muted ? t.unmuteSound(lang) : t.muteSound(lang)}
-        aria-pressed={muted}
-        className={`ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
-          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
-        }`}
-      >
-        {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
-      </button>
-      <button
-        type="button"
-        onClick={onSwitch}
-        aria-label={t.signOut(lang)}
-        title={t.signOut(lang)}
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
-          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
-        }`}
-      >
-        <LuLogOut aria-hidden />
-      </button>
+      {/* 44 px touch targets, side by side; the last one reaches into the
+          header's right padding so the circles sit where they did. */}
+      <div className="-mr-1.5 ml-auto flex shrink-0">
+        <HeaderIconButton
+          blue={blue}
+          onClick={() => onMute(!muted)}
+          label={muted ? t.unmuteSound(lang) : t.muteSound(lang)}
+          pressed={muted}
+        >
+          {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
+        </HeaderIconButton>
+        <HeaderIconButton
+          blue={blue}
+          onClick={onSwitch}
+          label={t.signOut(lang)}
+          title={t.signOut(lang)}
+        >
+          <LuLogOut aria-hidden />
+        </HeaderIconButton>
+      </div>
     </div>
   );
 }
@@ -175,7 +167,10 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState } = player;
+  const {
+    status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState,
+    loadTargets, useItem, itemEvent, playNext, playAnswer, timeUp,
+  } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
@@ -226,8 +221,35 @@ export function LivePlay({
     if (status === "kicked") onKicked();
   }, [status, onKicked]);
 
+  // Play style: the item sheet, and one sound when an item is won (not for
+  // an item already held when this screen loaded).
+  const [itemOpen, setItemOpen] = useState(false);
+  const hadItem = useRef<boolean | null>(null);
+  const holdsItem = !!you?.item;
+  useEffect(() => {
+    if (!you) return;
+    if (hadItem.current === false && holdsItem) play("item");
+    hadItem.current = holdsItem;
+  }, [you, holdsItem, play]);
+
+  // Got pranked: a note for each event that names this player as the victim,
+  // with one sound. Dismissed ids are remembered so a note does not return.
+  const [noteGone, setNoteGone] = useState<string | null>(null);
+  const prankedBy =
+    itemEvent && you && itemEvent.to.playerId === you.playerId ? itemEvent : null;
+  const prankedId = prankedBy?.id ?? null;
+  const heardPrank = useRef<string | null>(null);
+  useEffect(() => {
+    if (prankedId === null || heardPrank.current === prankedId) return;
+    heardPrank.current = prankedId;
+    play("pranked");
+  }, [prankedId, play]);
+  const dismissNote = useCallback(() => setNoteGone(prankedId), [prankedId]);
+
   const phase = state?.phase ?? null;
   const questionIndex = state?.questionIndex ?? -1;
+  // A Play game: questionIndex stays -1, each phone runs its own questions.
+  const isPlay = state?.settings.style === "PLAY";
 
   // The first state this screen saw. A reload during a reveal shows the
   // result again without playing its sound a second time.
@@ -334,11 +356,28 @@ export function LivePlay({
   } else if (phase === "final" || phase === "ended" || status === "gone") {
     // Ended in the lobby or before any result: no place or score to show.
     body =
-      (final || phase === "final") && !gameNeverPlayed(questionIndex, you, final) ? (
+      (final || phase === "final") &&
+      !(isPlay ? playNeverPlayed(you, final) : gameNeverPlayed(questionIndex, you, final)) ? (
         <PlayFinal you={you} final={final} lang={lang} />
       ) : (
         <Message text={t.gone(lang)} />
       );
+  } else if (phase === "play") {
+    body = (
+      <PlaySelf
+        key={state.gameId}
+        state={state}
+        you={you}
+        offset={offset}
+        playNext={playNext}
+        playAnswer={playAnswer}
+        timeUp={timeUp}
+        play={play}
+        itemOpen={itemOpen}
+        onOpenItem={() => setItemOpen(true)}
+        lang={lang}
+      />
+    );
   } else if (phase === "lobby") {
     body = <PlayWaiting you={you} onSwitch={askSwitch} lang={lang} />;
   } else if (phase === "intro") {
@@ -444,16 +483,35 @@ export function LivePlay({
       />
       <ReconnectStrip
         status={status}
-        hostConnected={state?.hostConnected}
+        // In Play the phones go on without the teacher's screen.
+        hostConnected={phase === "play" ? true : state?.hostConnected}
         paused={state?.paused}
         lang={lang}
       />
       {wipe > 0 && <div key={wipe} aria-hidden className="lq-wipe" />}
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
+      {prankedBy && noteGone !== prankedBy.id && (
+        <PrankNote
+          key={prankedBy.id}
+          event={prankedBy}
+          onDone={dismissNote}
+          lang={lang}
+        />
+      )}
+      <PlayItemSheet
+        open={itemOpen}
+        onClose={() => setItemOpen(false)}
+        phase={phase}
+        holds={you?.item === true}
+        loadTargets={loadTargets}
+        useItem={useItem}
+        onUsed={() => play("used")}
+        lang={lang}
+      />
       <SwitchStudentSheet
         open={switching !== "no"}
         name={you?.name ?? ""}
-        started={questionIndex >= 0}
+        started={questionIndex >= 0 || phase === "play"}
         busy={switching === "leaving"}
         onCancel={() => setSwitching("no")}
         onConfirm={signOut}
