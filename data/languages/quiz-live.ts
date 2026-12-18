@@ -144,6 +144,9 @@ export const quizLiveLanguage = {
     language === "th" ? `ข้อที่ ${n} จาก ${total}` : `Question ${n} of ${total}`,
   questionShort: (_language: Language, n: number, total: number) =>
     `${n} / ${total}`,
+  // A repeating game has no total.
+  questionNumber: (language: Language, n: number) =>
+    language === "th" ? `ข้อที่ ${n}` : `Question ${n}`,
   getReady: (language: Language) =>
     language === "th" ? "เตรียมตัว!" : "Get ready!",
 
@@ -305,6 +308,17 @@ export const quizLiveLanguage = {
   itemPlace: (language: Language, place: number) =>
     language === "th" ? `อันดับ ${place}` : ordinal(place),
   itemClose: (language: Language) => (language === "th" ? "ปิด" : "Close"),
+  // Got pranked
+  prankedTitle: (language: Language) =>
+    language === "th" ? "คุณโดนแกล้ง!" : "You got pranked!",
+  prankedScore: (language: Language) =>
+    language === "th" ? "คะแนนของคุณ" : "Your points",
+  prankedDismiss: (language: Language) => (language === "th" ? "ตกลง" : "OK"),
+  // Meme round
+  memeBy: (language: Language, name: string) =>
+    language === "th"
+      ? `${name} ส่งคำตอบมีมมาให้คุณ! ดูตัวอักษรให้ดี`
+      : `${name} sent you meme answers! Watch the letters`,
 };
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */

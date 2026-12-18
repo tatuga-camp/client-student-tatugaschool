@@ -20,6 +20,7 @@ import { PlaySent } from "./PlaySent";
 import { PlayWatch } from "./PlayWatch";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayIntro } from "./PlayIntro";
+import { PrankNote } from "./PrankNote";
 import { PlayFinal } from "./PlayFinal";
 import { ReconnectStrip } from "./ReconnectStrip";
 import { liveAvatarMood } from "./LiveAvatar";
@@ -578,4 +579,98 @@ test("PlayResult: scored zero without answering reads as no answer, not wrong", 
   assert.match(html, /No answer/);
   assert.doesNotMatch(html, /Not this time/);
   assert.doesNotMatch(html, /lq-shake/);
+});
+
+test("PlayChoices meme: faces replace text and pictures, letters and colours stay", () => {
+  const q = question({
+    choices: [
+      { text: "Mercury", imageUrl: "https://x/a.png" },
+      { text: "Venus", imageUrl: null },
+      { text: "Earth", imageUrl: null },
+      { text: "Mars", imageUrl: null },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: q, picked: [], onTap: noop, locked: false, lettersOnly: false, meme: true, round: 2, lang: "en" }),
+  );
+  assert.equal((html.match(/<svg/g) ?? []).length, 4);
+  for (const text of ["Mercury", "Venus", "Earth", "Mars"]) assert.ok(!html.includes(text), text);
+  assert.ok(!html.includes("a.png"));
+  for (const letter of ["A", "B", "C", "D"]) assert.ok(html.includes(`>${letter}<`), letter);
+  assert.ok(html.includes('aria-label="Choice A"'), "the label is the letter only");
+});
+
+test("PlayChoices without meme still shows the choice text", () => {
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: question(), picked: [], onTap: noop, locked: false, lettersOnly: false, lang: "en" }),
+  );
+  assert.ok(html.includes("Choice text 0"));
+  assert.ok(!html.includes("<svg"));
+});
+
+test("PlayQuestion: a meme round names who did it and shows faces", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({ question: q }),
+      question: q,
+      now: 0,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      memeBy: "Mali",
+      lang: "en",
+    })),
+  );
+  assert.ok(html.includes("Mali sent you meme answers"));
+  assert.ok(html.includes("<svg"));
+  assert.ok(!html.includes("Choice text 0"));
+  assert.ok(html.includes("Which planet is closest to the Sun?"), "the prompt is not hidden");
+});
+
+test("PlayIntro: a repeating game says Question n with no total", () => {
+  const repeating = state({
+    phase: "intro",
+    settings: { ...state().settings, style: "PLAY", end: "TIME", endMinutes: 10 },
+    questionIndex: 14,
+  });
+  const html = renderToStaticMarkup(h(PlayIntro, { state: repeating, lang: "en" }));
+  assert.ok(html.includes("Question 15"));
+  assert.ok(!html.includes(" of 12"));
+});
+
+test("PrankNote: names the prankster, shows the victim and the new score", () => {
+  const event = {
+    id: "e1",
+    kind: "steal" as const,
+    by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 300 },
+    to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 300 },
+    amount: 200,
+    questionIndex: 2,
+    at: 1,
+  };
+  const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "en" }));
+  assert.ok(html.includes("Mali stole 200 points from you"));
+  assert.ok(html.includes("You got pranked!"));
+  assert.ok(html.includes(">N<"), "the name initial stands in for a missing picture");
+  assert.ok(html.includes("Your points"), "the count starts from the old score (500) and runs down");
+  assert.ok(html.includes("OK"));
+});
+
+test("PrankNote: a meme shows no points line", () => {
+  const event = {
+    id: "e2",
+    kind: "meme" as const,
+    by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 100 },
+    to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 500 },
+    amount: 0,
+    questionIndex: 2,
+    at: 1,
+  };
+  const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "th" }));
+  assert.ok(html.includes("Mali"));
+  assert.ok(!html.includes("คะแนนของคุณ"));
 });

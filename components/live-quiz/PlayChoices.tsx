@@ -3,6 +3,8 @@ import type { Language } from "../../interfaces";
 import type { LiveQuestion } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { choiceColor, choiceLetter } from "./answerDraft";
+import { MemeFace } from "./memeFaces";
+import { memeFaceIndex } from "./playPrank";
 
 type Props = {
   question: LiveQuestion;
@@ -12,6 +14,13 @@ type Props = {
   locked: boolean;
   /** The question is off on phones (settings.questionOnPhones false). */
   lettersOnly: boolean;
+  /**
+   * A meme prank: each button shows a silly face instead of its text and
+   * picture. The letter and colour stay.
+   */
+  meme?: boolean;
+  /** The round, so the faces differ from round to round. */
+  round?: number;
   lang: Language;
 };
 
@@ -27,6 +36,8 @@ export function PlayChoices({
   onTap,
   locked,
   lettersOnly,
+  meme = false,
+  round = 0,
   lang,
 }: Props) {
   const multiple = question.type === "MULTIPLE";
@@ -38,7 +49,8 @@ export function PlayChoices({
     const on = picked.includes(index);
     // SINGLE: the tapped choice presses down and the others fade.
     const faded = !multiple && picked.length > 0 && !on;
-    const label = choice.text
+    // A meme round hides the text: the label is the letter only.
+    const label = choice.text && !meme
       ? `${t.choiceLabel(lang, letter)}: ${choice.text}`
       : t.choiceLabel(lang, letter);
     return (
@@ -70,6 +82,12 @@ export function PlayChoices({
             <span className="flex h-8 min-w-[2rem] shrink-0 items-center justify-center rounded-lg bg-white/25 px-1 text-sm">
               {letter}
             </span>
+            {meme ? (
+              <span className="flex min-w-0 flex-1 items-center justify-center">
+                <MemeFace index={memeFaceIndex(round, index)} size={40} />
+              </span>
+            ) : (
+              <>
             {choice.imageUrl && (
               <img
                 src={choice.imageUrl}
@@ -80,6 +98,8 @@ export function PlayChoices({
             <span className="min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {choice.text}
             </span>
+              </>
+            )}
           </>
         )}
         {multiple && (

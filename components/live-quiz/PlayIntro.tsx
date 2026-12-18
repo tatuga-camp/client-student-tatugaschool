@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Language } from "../../interfaces";
 import type { LiveState } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
+import { questionLabel } from "./playPrank";
 
 // The teacher's screen counts 3 · 2 · 1 at this pace; the phone follows.
 const STEP_MS = 900;
@@ -22,7 +23,7 @@ export function PlayIntro({ state, lang }: { state: LiveState; lang: Language })
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-6 text-center text-white">
       <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 text-sm font-bold">
-        {t.questionOf(lang, state.questionIndex + 1, state.questionCount)}
+        {questionLabel(state, lang, true)}
       </span>
       <b className="text-xl">{t.getReady(lang)}</b>
       <span

@@ -19,6 +19,8 @@ import {
 } from "./answerDraft";
 import { PlayFinal } from "./PlayFinal";
 import { PlayItemSheet } from "./PlayItemSheet";
+import { isMemeRound, questionLabel } from "./playPrank";
+import { PrankNote } from "./PrankNote";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
@@ -106,7 +108,7 @@ function Header({
     >
       {inQuestion ? (
         <b className="text-base tabular-nums">
-          {t.questionShort(lang, state.questionIndex + 1, state.questionCount)}
+          {questionLabel(state, lang)}
         </b>
       ) : (
         <b className="min-w-0 truncate text-base">{state?.title || t.pageTitle(lang)}</b>
@@ -176,7 +178,7 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState, loadTargets, useItem } = player;
+  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState, loadTargets, useItem, itemEvent } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
@@ -237,6 +239,20 @@ export function LivePlay({
     if (hadItem.current === false && holdsItem) play("item");
     hadItem.current = holdsItem;
   }, [you, holdsItem, play]);
+
+  // Got pranked: a note for each event that names this player as the victim,
+  // with one sound. Dismissed ids are remembered so a note does not return.
+  const [noteGone, setNoteGone] = useState<string | null>(null);
+  const prankedBy =
+    itemEvent && you && itemEvent.to.playerId === you.playerId ? itemEvent : null;
+  const prankedId = prankedBy?.id ?? null;
+  const heardPrank = useRef<string | null>(null);
+  useEffect(() => {
+    if (prankedId === null || heardPrank.current === prankedId) return;
+    heardPrank.current = prankedId;
+    play("pranked");
+  }, [prankedId, play]);
+  const dismissNote = useCallback(() => setNoteGone(prankedId), [prankedId]);
 
   const phase = state?.phase ?? null;
   const questionIndex = state?.questionIndex ?? -1;
@@ -392,6 +408,7 @@ export function LivePlay({
           }}
           onBlanks={(blanks) => setDraft({ ...draft, blanks, outcome: "idle" })}
           onSend={() => send(draft.picked, draft.blanks)}
+          memeBy={isMemeRound(you, state) ? (you.prank?.byName ?? null) : null}
           lang={lang}
         />
       );
@@ -463,6 +480,14 @@ export function LivePlay({
       />
       {wipe > 0 && <div key={wipe} aria-hidden className="lq-wipe" />}
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
+      {prankedBy && noteGone !== prankedBy.id && (
+        <PrankNote
+          key={prankedBy.id}
+          event={prankedBy}
+          onDone={dismissNote}
+          lang={lang}
+        />
+      )}
       <PlayItemSheet
         open={itemOpen}
         onClose={() => setItemOpen(false)}

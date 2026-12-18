@@ -175,6 +175,8 @@ type Props = {
   onTap: (index: number) => void;
   onBlanks: (blanks: string[]) => void;
   onSend: () => void;
+  /** Who sent this player meme answers for this round, or null. */
+  memeBy?: string | null;
   lang: Language;
 };
 
@@ -193,6 +195,7 @@ export function PlayQuestion({
   onTap,
   onBlanks,
   onSend,
+  memeBy = null,
   lang,
 }: Props) {
   // The setting decides, not an empty prompt: a picture-only question with
@@ -245,6 +248,11 @@ export function PlayQuestion({
         </>
       ) : (
         <>
+          {memeBy !== null && (
+            <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-sm font-bold text-icon-color">
+              {t.memeBy(lang, memeBy)}
+            </p>
+          )}
           {onPhone && <div className="flex-1" />}
           <PlayChoices
             question={question}
@@ -252,6 +260,8 @@ export function PlayQuestion({
             onTap={onTap}
             locked={locked}
             lettersOnly={!onPhone}
+            meme={memeBy !== null}
+            round={state.questionIndex}
             lang={lang}
           />
           {question.type === "MULTIPLE" && (
