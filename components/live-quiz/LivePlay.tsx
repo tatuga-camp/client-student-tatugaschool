@@ -19,7 +19,6 @@ import {
 } from "./answerDraft";
 import { PlayFinal } from "./PlayFinal";
 import { PlayItemSheet } from "./PlayItemSheet";
-import { questionLabel } from "./playPrank";
 import { PrankNote } from "./PrankNote";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
@@ -108,7 +107,7 @@ function Header({
     >
       {inQuestion ? (
         <b className="text-base tabular-nums">
-          {questionLabel(state, lang)}
+          {t.questionShort(lang, state.questionIndex + 1, state.questionCount)}
         </b>
       ) : (
         <b className="min-w-0 truncate text-base">{state?.title || t.pageTitle(lang)}</b>
@@ -451,7 +450,6 @@ export function LivePlay({
         reveal={reveal}
         play={play}
         quiet={resultHeardBefore}
-        onOpenItem={() => setItemOpen(true)}
         lang={lang}
       />
     );

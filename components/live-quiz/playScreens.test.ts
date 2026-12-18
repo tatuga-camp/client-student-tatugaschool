@@ -631,17 +631,6 @@ test("PlayQuestion: a meme round names who did it and shows faces", () => {
   assert.ok(html.includes("Which planet is closest to the Sun?"), "the prompt is not hidden");
 });
 
-test("PlayIntro: a repeating game says Question n with no total", () => {
-  const repeating = state({
-    phase: "intro",
-    settings: { ...state().settings, style: "PLAY", end: "TIME", endMinutes: 10 },
-    questionIndex: 14,
-  });
-  const html = renderToStaticMarkup(h(PlayIntro, { state: repeating, lang: "en" }));
-  assert.ok(html.includes("Question 15"));
-  assert.ok(!html.includes(" of 12"));
-});
-
 test("PrankNote: names the prankster, shows the victim and the new score", () => {
   const event = {
     id: "e1",
@@ -649,7 +638,6 @@ test("PrankNote: names the prankster, shows the victim and the new score", () =>
     by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 300 },
     to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 300 },
     amount: 200,
-    questionIndex: 2,
     at: 1,
   };
   const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "en" }));
@@ -667,7 +655,6 @@ test("PrankNote: a meme shows no points line", () => {
     by: { playerId: "p2", name: "Mali", photo: "", before: 100, after: 100 },
     to: { playerId: "p1", name: "Nida", photo: "", before: 500, after: 500 },
     amount: 0,
-    questionIndex: 2,
     at: 1,
   };
   const html = renderToStaticMarkup(h(PrankNote, { event, onDone: noop, lang: "th" }));
@@ -744,7 +731,6 @@ const ev = (kind: "steal" | "swap" | "meme", amount: number, before: number, aft
   by: { playerId: "p2", name: "Mali", photo: "", before: 0, after: 0 },
   to: { playerId: "p1", name: "Nida", photo: "", before, after },
   amount,
-  questionIndex: 2,
   at: 1,
 });
 
@@ -769,13 +755,4 @@ test("PrankNote: the score has thousands separators, like the place card", () =>
 test("PrankNote: Thai wording for a steal", () => {
   const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 200, 500, 300), onDone: noop, lang: "th" }));
   assert.ok(html.includes("Mali ขโมย 200 คะแนนจากคุณ"));
-});
-
-test("PlayIntro: a normal game keeps 'Question n of total'; POINTS repeats without total", () => {
-  const once = renderToStaticMarkup(h(PlayIntro, { state: state({ phase: "intro", questionIndex: 3 }), lang: "en" }));
-  assert.ok(once.includes("Question 4 of 12"));
-  const pts = state({ phase: "intro", questionIndex: 30, settings: { ...state().settings, style: "PLAY", end: "POINTS", endPoints: 5000 } });
-  const html = renderToStaticMarkup(h(PlayIntro, { state: pts, lang: "th" }));
-  assert.ok(html.includes("ข้อที่ 31"));
-  assert.ok(!html.includes("จาก 12"));
 });

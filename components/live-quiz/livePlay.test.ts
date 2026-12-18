@@ -329,33 +329,20 @@ test("LivePlay: the intro of the next question ignores the last question's answe
 
 const lastOk = { questionIndex: 3, correct: true, fraction: 1, gamePoints: 940, basePoints: 940, speedPoints: 0 };
 
-test("LivePlay: a held item shows the won-item card on reveal and board", () => {
+test("LivePlay: a Classic result never shows an item card, even if you.item leaks in", () => {
   for (const phase of ["reveal", "board"] as const) {
-    const html = render({
-      state: state({ phase }),
-      you: you({ answeredCurrent: true, last: lastOk, item: true }),
-    });
-    assert.match(html, /You won an item!/);
+    for (const item of [undefined, false, true]) {
+      const html = render({
+        state: state({ phase }),
+        you: you({ answeredCurrent: true, last: lastOk, item }),
+      });
+      assert.doesNotMatch(html, /You won an item/);
+      assert.match(html, /You are 2nd/);
+    }
   }
 });
 
-test("LivePlay: no item card without you.item (Classic, old server) or when false", () => {
-  for (const item of [undefined, false]) {
-    const html = render({
-      state: state({ phase: "reveal" }),
-      you: you({ answeredCurrent: true, last: lastOk, item }),
-    });
-    assert.doesNotMatch(html, /You won an item/);
-  }
-});
-
-test("LivePlay: the item card is in Thai", () => {
-  const html = render(
-    {
-      state: state({ phase: "board" }),
-      you: you({ answeredCurrent: true, last: lastOk, item: true }),
-    },
-    { th: true },
-  );
-  assert.match(html, /คุณได้รับไอเทม!/);
+test("LivePlay: a Classic header keeps n / total", () => {
+  const html = render({ state: state({ phase: "open" }), you: you() });
+  assert.match(html, /4 \/ 12/);
 });

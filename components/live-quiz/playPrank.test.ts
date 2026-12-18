@@ -6,52 +6,8 @@ import {
   FACE_COUNT,
   memeFaceIndex,
   prankText,
-  questionLabel,
-  repeatsGame,
 } from "./playPrank";
-import type {
-  LiveItemEvent,
-  LiveQuestion,
-  LiveState,
-} from "../../interfaces/LiveQuiz";
-
-const question = (type: LiveQuestion["type"] = "SINGLE"): LiveQuestion => ({
-  index: 0,
-  type,
-  prompt: "p",
-  attachment: null,
-  choices: [],
-  blankCount: 0,
-  buttonsOk: true,
-});
-
-const state = (over: Partial<LiveState> = {}, end?: "TIME" | "POINTS"): LiveState => ({
-  gameId: "g",
-  title: "t",
-  phase: "open",
-  settings: {
-    access: "SUBJECT",
-    questionOnPhones: true,
-    speedBonus: true,
-    sound: true,
-    secondsPerQuestion: 20,
-    style: "PLAY",
-    ...(end ? { end } : {}),
-  },
-  questionIndex: 3,
-  questionCount: 5,
-  question: question(),
-  openedAt: null,
-  deadlineAt: null,
-  serverNow: 0,
-  playerCount: 3,
-  answeredCount: 0,
-  paused: false,
-  hostConnected: true,
-  waitingCount: 0,
-  seq: 1,
-  ...over,
-});
+import type { LiveItemEvent } from "../../interfaces/LiveQuiz";
 
 const event = (over: Partial<LiveItemEvent> = {}): LiveItemEvent => ({
   id: "e1",
@@ -106,25 +62,6 @@ test("memeFaceIndex: the faces change from round to round", () => {
 test("memeFaceIndex: survives a negative input", () => {
   const i = memeFaceIndex(-3, -1);
   assert.ok(i >= 0 && i < FACE_COUNT);
-});
-
-test("repeatsGame: TIME and POINTS repeat, a missing or null end does not", () => {
-  assert.equal(repeatsGame(state({}, "TIME")), true);
-  assert.equal(repeatsGame(state({}, "POINTS")), true);
-  assert.equal(repeatsGame(state({ settings: { ...state().settings, end: null } })), false);
-  assert.equal(repeatsGame(state()), false);
-});
-
-test("questionLabel: a total in a normal game, none in a repeating one", () => {
-  assert.equal(questionLabel(state(), "en"), "4 / 5");
-  assert.equal(questionLabel(state({}, "TIME"), "en"), "Question 4");
-  assert.equal(questionLabel(state({ questionIndex: 6 }, "POINTS"), "en"), "Question 7");
-  assert.equal(questionLabel(state({}, "TIME"), "th"), "ข้อที่ 4");
-});
-
-test("questionLabel: the long form for the intro", () => {
-  assert.equal(questionLabel(state(), "en", true), "Question 4 of 5");
-  assert.equal(questionLabel(state({}, "TIME"), "en", true), "Question 4");
 });
 
 test("countedScore: runs from before to after and lands exactly", () => {

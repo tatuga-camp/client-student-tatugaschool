@@ -144,9 +144,6 @@ export const quizLiveLanguage = {
     language === "th" ? `ข้อที่ ${n} จาก ${total}` : `Question ${n} of ${total}`,
   questionShort: (_language: Language, n: number, total: number) =>
     `${n} / ${total}`,
-  // A repeating game has no total.
-  questionNumber: (language: Language, n: number) =>
-    language === "th" ? `ข้อที่ ${n}` : `Question ${n}`,
   getReady: (language: Language) =>
     language === "th" ? "เตรียมตัว!" : "Get ready!",
 

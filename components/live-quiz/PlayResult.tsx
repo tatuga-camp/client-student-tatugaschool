@@ -6,7 +6,6 @@ import { choiceColor, choiceLetter, resultTone, type ResultTone } from "./answer
 import { LiveAvatar } from "./LiveAvatar";
 import { mascotForPhoto } from "../../utils/mascot";
 import type { PhoneSound } from "./sound/liveSfx";
-import { LuGift } from "react-icons/lu";
 
 const CONFETTI_COLORS = ["#FFCD1B", "#F04438", "#27AE60", "#FFFFFF", "#569DF8"];
 
@@ -109,7 +108,6 @@ export function PlayResult({
   reveal,
   play,
   quiet = false,
-  onOpenItem,
   lang,
 }: {
   state: LiveState;
@@ -118,8 +116,6 @@ export function PlayResult({
   play: (s: PhoneSound) => void;
   /** This result was already shown before a reload: no sound again. */
   quiet?: boolean;
-  /** Play style: opens the sheet for the item this player holds. */
-  onOpenItem?: () => void;
   lang: Language;
 }) {
   // `last` may still describe an earlier question (no answer to this one).
@@ -174,21 +170,6 @@ export function PlayResult({
         </span>
       )}
       {thisReveal && <TheAnswer reveal={thisReveal} state={state} lang={lang} />}
-      {you.item && onOpenItem && (
-        <button
-          type="button"
-          onClick={onOpenItem}
-          className="lq-pop flex min-h-[44px] w-full max-w-xs items-center gap-3 rounded-2xl border-2 border-primary-color bg-primary-color/10 px-4 py-2 text-left"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-color text-xl text-white">
-            <LuGift aria-hidden />
-          </span>
-          <span className="min-w-0">
-            <b className="block text-sm">{t.itemWon(lang)}</b>
-            <span className="block text-xs text-icon-color/70">{t.itemWonHint(lang)}</span>
-          </span>
-        </button>
-      )}
       <div className="chunky w-full max-w-xs px-4 py-3">
         <b className="block text-base">{t.youArePlace(lang, you.place)}</b>
         <span className="block text-xs text-icon-color/70">

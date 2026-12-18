@@ -1,18 +1,11 @@
-// Pure helpers for being pranked: the meme round, the note's wording and the
-// question label of a repeating game. No React imports.
+// Pure helpers for being pranked: the meme faces and the note's wording.
+// No React imports.
 import type { Language } from "../../interfaces";
-import type { LiveItemEvent, LiveState } from "../../interfaces/LiveQuiz";
-import { quizLiveLanguage as t } from "../../data/languages";
+import type { LiveItemEvent } from "../../interfaces/LiveQuiz";
 import { formatPoints } from "./playItem";
 
 /** How many silly faces memeFaces.tsx draws. */
 export const FACE_COUNT = 6;
-
-/** A game whose questions repeat until a target (spec 4). */
-export function repeatsGame(state: LiveState): boolean {
-  const end = state.settings.end;
-  return end === "TIME" || end === "POINTS";
-}
 
 /** What was done to this player, naming who did it. */
 export function prankText(event: LiveItemEvent, lang: Language): string {
@@ -46,18 +39,6 @@ export function prankText(event: LiveItemEvent, lang: Language): string {
 export function memeFaceIndex(round: number, choice: number): number {
   const n = FACE_COUNT;
   return ((((round * 2 + choice) % n) + n) % n);
-}
-
-/**
- * The question counter. A normal game shows "4 / 5" (or "Question 4 of 5"
- * when `long`); a repeating game has no total, so "Question 4".
- */
-export function questionLabel(state: LiveState, lang: Language, long = false): string {
-  const n = state.questionIndex + 1;
-  if (repeatsGame(state)) return t.questionNumber(lang, n);
-  return long
-    ? t.questionOf(lang, n, state.questionCount)
-    : t.questionShort(lang, n, state.questionCount);
 }
 
 /** The score shown `progress` (0 to 1) of the way from `before` to `after`. */
