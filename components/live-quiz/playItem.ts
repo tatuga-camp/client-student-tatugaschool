@@ -69,17 +69,27 @@ export function usedText(event: LiveItemEvent, lang: Language): string {
 
 /**
  * The item sheet closes by itself when the game moves on (phase is not
- * reveal/board) or the offer is gone or unusable. A success view (`done`)
- * survives a spent offer, but not a phase change.
+ * reveal/board) or the offer is gone or unusable.
+ *
+ * `holding` is true while a use is in flight or its success view shows. The
+ * server clears the item and sends a fresh `you` (item: null) before the use's
+ * ack arrives, so the offer goes away while the use is still being sent; the
+ * sheet must stay open for the ack and its confirmation. A phase change still
+ * closes it.
  */
 export function shouldCloseSheet(
   phase: string | null,
   offer: LiveItemOffer | null,
-  done: boolean,
+  holding: boolean,
 ): boolean {
   if (phase !== "reveal" && phase !== "board") return true;
-  if (done) return false;
+  if (holding) return false;
   return !offer || !offer.usable;
+}
+
+/** The sheet holds itself open while a use is in flight or its result shows. */
+export function sheetHolding(sending: boolean, done: unknown): boolean {
+  return sending || !!done;
 }
 
 /** Counter that tells a late reply from the latest request. */

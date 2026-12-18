@@ -19,6 +19,7 @@ import {
   createLatest,
   ITEM_KINDS,
   refusalText,
+  sheetHolding,
   shouldCloseSheet,
   usedText,
 } from "./playItem";
@@ -95,21 +96,26 @@ export function PlayItemSheet({
     void reload();
   }, [open, reload]);
 
+  // `sending` holds the sheet open too: the fresh `you` (item: null) reaches
+  // the phone before the use's ack, and the confirmation must still show.
   useEffect(() => {
-    if (open && shouldCloseSheet(phase, offer, !!done)) onClose();
-  }, [open, phase, offer, done, onClose]);
+    if (open && shouldCloseSheet(phase, offer, sheetHolding(sending, done))) onClose();
+  }, [open, phase, offer, sending, done, onClose]);
 
   const send = async () => {
     if (!kind || !targetId || sending || !offer || !canPick(kind, offer)) return;
     setSending(true);
     setMessage(null);
     const ack = await useItem({ kind, targetId });
-    setSending(false);
     if (ack.ok) {
+      // Set together (one batched render), so the sheet never sees
+      // sending=false with done unset while the offer is already gone.
       setDone(ack.event);
+      setSending(false);
       onUsed(ack.event);
       return;
     }
+    setSending(false);
     setMessage(refusalText(ack.reason, lang));
     if (ack.reason === "none" || ack.reason === "phase") return;
     void reload();

@@ -4,6 +4,7 @@ import {
   canPick,
   canTarget,
   createLatest,
+  sheetHolding,
   shouldCloseSheet,
   refusalText,
   usedText,
@@ -103,6 +104,27 @@ test("shouldCloseSheet closes when the game moves on or the item is gone", () =>
   // the success view outlives the spent item, but not a phase change
   assert.equal(shouldCloseSheet("reveal", null, true), false);
   assert.equal(shouldCloseSheet("open", null, true), true);
+});
+
+test("shouldCloseSheet keeps the sheet open when `you` (item gone) lands before the use's ack", () => {
+  // The sheet passes holding = sending || done. The server clears the item
+  // and sends a fresh `you` inside the use handler, so the phone sees the
+  // offer go null while the use is still in flight, then the ack.
+  const offer = { usable: true, memeOk: true } as never;
+  const ev = event();
+  const hold = (sending: boolean, done: boolean) => sheetHolding(sending, done ? ev : null);
+  // 1. picking: offer usable, nothing sent
+  assert.equal(shouldCloseSheet("reveal", offer, hold(false, false)), false);
+  // 2. tapped send: still holding the offer
+  assert.equal(shouldCloseSheet("reveal", offer, hold(true, false)), false);
+  // 3. `you` arrives first: item null, ack not back yet -> must stay open
+  assert.equal(shouldCloseSheet("reveal", null, hold(true, false)), false);
+  // 4. ack arrives: done set, sending cleared -> confirmation shows
+  assert.equal(shouldCloseSheet("reveal", null, hold(false, true)), false);
+  // the game moving on still closes it, even mid-send
+  assert.equal(shouldCloseSheet("open", null, hold(true, false)), true);
+  // a refused use with the item gone closes it
+  assert.equal(shouldCloseSheet("reveal", null, hold(false, false)), true);
 });
 
 test("createLatest only treats the newest request as current", () => {
