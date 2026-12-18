@@ -6,7 +6,12 @@ import assert from "node:assert/strict";
 import Module from "node:module";
 import type {
   LiveAnswerAck,
+  LiveItemAck,
+  LiveItemEvent,
   LiveState,
+  LiveTarget,
+  LiveTargetsAck,
+  LiveYou,
 } from "../../interfaces/LiveQuiz";
 
 // ---------------------------------------------------------------- fake React
@@ -98,7 +103,7 @@ function renderHook<T>(hook: () => T) {
 
 // ------------------------------------------------------- fake socket.io-client
 
-type Ack = (err: Error | null, ack?: LiveAnswerAck) => void;
+type Ack = (err: Error | null, ack?: unknown) => void;
 
 class FakeSocket {
   connected = false;
@@ -158,7 +163,7 @@ class FakeSocket {
     this.failAcks();
     this.fire("disconnect", "transport close");
   }
-  ackLast(ack: LiveAnswerAck) {
+  ackLast(ack: LiveAnswerAck | LiveItemAck | LiveTargetsAck) {
     const e = this.emits[this.emits.length - 1] as {
       ack: Ack;
       done?: boolean;
@@ -226,7 +231,7 @@ function stateFor(
 }
 
 /** Resolves to the ack, or "pending" if the promise has not settled yet. */
-async function peek(p: Promise<LiveAnswerAck>) {
+async function peek<T>(p: Promise<T>) {
   return Promise.race([
     p,
     new Promise<"pending">((r) => setImmediate(() => r("pending"))),
@@ -905,3 +910,215 @@ it(
     assert.equal(sockets.length, before);
   }),
 );
+
+// ------------------------------------------------------- Play style: items
+
+function youFor(playerId: string, extra: Partial<LiveYou> = {}): LiveYou {
+  return {
+    playerId,
+    name: "Me",
+    photo: "",
+    gameScore: 1000,
+    place: 2,
+    gapToNext: 100,
+    nextName: "Ann",
+    last: null,
+    answeredCurrent: false,
+    ...extra,
+  };
+}
+
+function itemEvent(id: string, by: string, to: string, extra: Partial<LiveItemEvent> = {}): LiveItemEvent {
+  return {
+    id,
+    kind: "steal",
+    by: { playerId: by, name: by, photo: "", before: 500, after: 700 },
+    to: { playerId: to, name: to, photo: "", before: 900, after: 700 },
+    amount: 200,
+    questionIndex: 1,
+    at: 1_000,
+    ...extra,
+  };
+}
+
+const target = (playerId: string, place: number): LiveTarget => ({
+  playerId,
+  name: playerId,
+  photo: "",
+  place,
+  gameScore: 1000 - place,
+  shielded: false,
+});
+
+it("a you without item or prank (old server) is shown as it came; no item event yet", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const old = youFor("p1");
+  s.fire("you", old);
+  assert.equal(h.result.current.you, old);
+  assert.equal(h.result.current.you?.item, undefined);
+  assert.equal(h.result.current.you?.prank, undefined);
+  assert.equal(h.result.current.itemEvent, null);
+  h.unmount();
+});
+
+it("a you with item and prank keeps them", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire(
+    "you",
+    youFor("p1", {
+      item: { usable: true, memeOk: false },
+      prank: { kind: "meme", byName: "Ben", questionIndex: 3 },
+    }),
+  );
+  assert.deepEqual(h.result.current.you?.item, { usable: true, memeOk: false });
+  assert.deepEqual(h.result.current.you?.prank, { kind: "meme", byName: "Ben", questionIndex: 3 });
+  h.unmount();
+});
+
+it("itemEvent: the latest item event naming this player as user or victim", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("you", youFor("p1"));
+  const hit = itemEvent("e1", "p2", "p1");
+  s.fire("item", hit);
+  assert.equal(h.result.current.itemEvent, hit, "as victim");
+  const used = itemEvent("e2", "p1", "p3", { kind: "swap", amount: 0 });
+  s.fire("item", used);
+  assert.equal(h.result.current.itemEvent, used, "as user");
+  // An event between two others is not ours.
+  s.fire("item", itemEvent("e3", "p4", "p5"));
+  assert.equal(h.result.current.itemEvent, used);
+  h.unmount();
+});
+
+it("itemEvent: the same event arriving twice keeps the first copy", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("you", youFor("p1"));
+  const first = itemEvent("e1", "p2", "p1");
+  s.fire("item", first);
+  s.fire("item", { ...first });
+  assert.equal(h.result.current.itemEvent, first);
+  h.unmount();
+});
+
+it("itemEvent: ignored before the server has said who this player is", () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("item", itemEvent("e1", "p2", "p1"));
+  assert.equal(h.result.current.itemEvent, null);
+  h.unmount();
+});
+
+it("itemEvent starts clean with a new ticket", () => {
+  let ticket = "T1";
+  const h = renderHook(() => useLiveQuizPlayer(ticket));
+  sockets[0].serverConnect();
+  sockets[0].fire("you", youFor("p1"));
+  sockets[0].fire("item", itemEvent("e1", "p2", "p1"));
+  assert.notEqual(h.result.current.itemEvent, null);
+  ticket = "T2";
+  rerender?.();
+  assert.equal(h.result.current.itemEvent, null);
+  // The new ticket's player is someone else: the old id does not match.
+  sockets[1].serverConnect();
+  sockets[1].fire("item", itemEvent("e2", "p2", "p1"));
+  assert.equal(h.result.current.itemEvent, null);
+  h.unmount();
+});
+
+it("loadTargets: asks with item:targets and gives the list", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.loadTargets();
+  assert.equal(s.emits.length, 1);
+  assert.equal(s.emits[0].event, "item:targets");
+  assert.deepEqual(s.emits[0].payload, {});
+  assert.equal(await peek(p), "pending");
+  const targets = [target("p2", 1), target("p3", 3)];
+  s.ackLast({ ok: true, targets });
+  assert.deepEqual(await p, targets);
+  h.unmount();
+});
+
+it("loadTargets: null on a refusal, a timeout, or no connection", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.equal(await h.result.current.loadTargets(), null, "not connected yet");
+  assert.equal(s.emits.length, 0, "nothing buffered while offline");
+
+  s.serverConnect();
+  const refused = h.result.current.loadTargets();
+  s.ackLast({ ok: false });
+  assert.equal(await refused, null);
+
+  const timedOut = h.result.current.loadTargets();
+  s.emits[s.emits.length - 1].ack(new Error("operation has timed out"));
+  assert.equal(await timedOut, null);
+
+  const dropped = h.result.current.loadTargets();
+  s.transportDrop();
+  assert.equal(await dropped, null);
+  h.unmount();
+});
+
+it("useItem: sends item:use once and gives the server's ack", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.useItem({ kind: "steal", targetId: "p2" });
+  assert.equal(s.emits.length, 1);
+  assert.equal(s.emits[0].event, "item:use");
+  assert.deepEqual(s.emits[0].payload, { kind: "steal", targetId: "p2" });
+  assert.equal(await peek(p), "pending");
+  const ack: LiveItemAck = { ok: true, event: itemEvent("e1", "p1", "p2") };
+  s.ackLast(ack);
+  assert.deepEqual(await p, ack);
+  h.unmount();
+});
+
+it("useItem: a refusal comes back as it is; busy is never re-sent by the hook", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const shielded = h.result.current.useItem({ kind: "swap", targetId: "p2" });
+  s.ackLast({ ok: false, reason: "shielded" });
+  assert.deepEqual(await shielded, { ok: false, reason: "shielded" });
+
+  const busy = h.result.current.useItem({ kind: "meme", targetId: "p3" });
+  s.ackLast({ ok: false, reason: "busy" });
+  assert.deepEqual(await busy, { ok: false, reason: "busy" });
+  mock.timers.tick(60_000);
+  assert.equal(s.emits.length, 2, "no automatic re-send");
+  h.unmount();
+});
+
+it("useItem: a timeout, a drop or no connection is busy, and nothing is re-sent on reconnect", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.deepEqual(await h.result.current.useItem({ kind: "steal", targetId: "p2" }), {
+    ok: false,
+    reason: "busy",
+  });
+  assert.equal(s.emits.length, 0, "not connected: nothing sent");
+
+  s.serverConnect();
+  const timedOut = h.result.current.useItem({ kind: "steal", targetId: "p2" });
+  s.emits[0].ack(new Error("operation has timed out"));
+  assert.deepEqual(await timedOut, { ok: false, reason: "busy" });
+
+  const dropped = h.result.current.useItem({ kind: "steal", targetId: "p2" });
+  s.transportDrop();
+  assert.deepEqual(await dropped, { ok: false, reason: "busy" });
+  s.serverConnect();
+  assert.equal(s.emits.length, 2, "the item is not sent again on reconnect");
+  h.unmount();
+});
