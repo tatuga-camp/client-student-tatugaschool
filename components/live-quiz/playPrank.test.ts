@@ -4,10 +4,36 @@ import {
   countedScore,
   notePoints,
   FACE_COUNT,
+  memeByFor,
   memeFaceIndex,
   prankText,
 } from "./playPrank";
-import type { LiveItemEvent } from "../../interfaces/LiveQuiz";
+import type { LiveItemEvent, LivePlayTurn, LiveQuestion } from "../../interfaces/LiveQuiz";
+
+const turn = (type: LiveQuestion["type"], meme: LivePlayTurn["meme"]): LivePlayTurn => ({
+  round: 4,
+  question: {
+    index: 0,
+    type,
+    prompt: "p",
+    attachment: null,
+    choices: [],
+    blankCount: type === "FILL_BLANK" ? 1 : 0,
+    buttonsOk: true,
+  },
+  openedAt: 0,
+  deadlineAt: 20_000,
+  serverNow: 0,
+  meme,
+});
+
+test("memeByFor: the prankster's name from turn.meme, never on a FILL_BLANK", () => {
+  assert.equal(memeByFor(turn("SINGLE", { byName: "Mali" })), "Mali");
+  assert.equal(memeByFor(turn("MULTIPLE", { byName: "Mali" })), "Mali");
+  assert.equal(memeByFor(turn("SINGLE", null)), null);
+  assert.equal(memeByFor(turn("FILL_BLANK", { byName: "Mali" })), null);
+  assert.equal(memeByFor(null), null);
+});
 
 const event = (over: Partial<LiveItemEvent> = {}): LiveItemEvent => ({
   id: "e1",

@@ -1,7 +1,7 @@
 // Pure helpers for being pranked: the meme faces and the note's wording.
 // No React imports.
 import type { Language } from "../../interfaces";
-import type { LiveItemEvent } from "../../interfaces/LiveQuiz";
+import type { LiveItemEvent, LivePlayTurn } from "../../interfaces/LiveQuiz";
 import { formatPoints } from "./playItem";
 
 /** How many silly faces memeFaces.tsx draws. */
@@ -39,6 +39,16 @@ export function prankText(event: LiveItemEvent, lang: Language): string {
 export function memeFaceIndex(round: number, choice: number): number {
   const n = FACE_COUNT;
   return ((((round * 2 + choice) % n) + n) % n);
+}
+
+/**
+ * Who sent meme answers for this turn, or null. The server never attaches a
+ * meme to a FILL_BLANK question; one that leaks in is ignored (no faces to
+ * draw on typed answers).
+ */
+export function memeByFor(turn: LivePlayTurn | null): string | null {
+  if (!turn?.meme || turn.question.type === "FILL_BLANK") return null;
+  return turn.meme.byName;
 }
 
 /** The score shown `progress` (0 to 1) of the way from `before` to `after`. */

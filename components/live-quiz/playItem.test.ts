@@ -52,7 +52,10 @@ test("refusalText: every reason has a distinct English and Thai line", () => {
     for (const l of lines) assert.ok(l.length > 0);
     assert.equal(new Set(lines).size, reasons.length);
   }
-  assert.match(refusalText("shielded", "en"), /already/i);
+  // The shield lasts 20 seconds, not a round: the line says to wait.
+  assert.match(refusalText("shielded", "en"), /just pranked/i);
+  assert.doesNotMatch(refusalText("shielded", "en"), /round/i);
+  assert.doesNotMatch(refusalText("shielded", "th"), /รอบนี้/);
 });
 
 test("usedText: steal names the amount and the victim", () => {

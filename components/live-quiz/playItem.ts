@@ -23,7 +23,7 @@ export const SHEET_BUTTON_CLASS = "chunky-btn h-12 w-full shrink-0";
 
 type Refusal = Extract<LiveItemAck, { ok: false }>["reason"];
 
-/** A shielded player was already hit in this pause. */
+/** A shielded player was pranked less than 20 seconds ago. */
 export function canTarget(t: LiveTarget): boolean {
   return !t.shielded;
 }
@@ -38,7 +38,9 @@ export function refusalText(reason: Refusal, lang: Language): string {
     case "target":
       return th ? "เลือกเพื่อนคนนี้ไม่ได้" : "You can't pick this player";
     case "shielded":
-      return th ? "เพื่อนคนนี้ถูกแกล้งไปแล้วในรอบนี้" : "This player was already hit this round";
+      return th
+        ? "เพื่อนคนนี้เพิ่งโดนแกล้ง รอสักครู่แล้วลองใหม่"
+        : "This player was just pranked. Try again in a moment";
     case "kind":
       return th ? "ไอเทมนี้ใช้ไม่ได้ตอนนี้" : "That item can't be used now";
     case "busy":

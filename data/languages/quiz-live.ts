@@ -284,7 +284,7 @@ export const quizLiveLanguage = {
   itemTargetsFailed: (language: Language) =>
     language === "th" ? "โหลดรายชื่อไม่ได้" : "Couldn't load the players",
   itemShielded: (language: Language) =>
-    language === "th" ? "ถูกแกล้งแล้ว" : "Already hit",
+    language === "th" ? "เพิ่งโดนแกล้ง" : "Just pranked",
   itemPickKind: (language: Language) =>
     language === "th" ? "เลือกไอเทมก่อน" : "Pick an item first",
   itemUseKind: (language: Language, kind: "meme" | "swap" | "steal") =>
