@@ -466,6 +466,7 @@ export function LivePlay({
       <PlayItemSheet
         open={itemOpen}
         onClose={() => setItemOpen(false)}
+        phase={phase}
         offer={you?.item ?? null}
         loadTargets={loadTargets}
         useItem={useItem}

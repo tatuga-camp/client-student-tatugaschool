@@ -66,3 +66,27 @@ export function usedText(event: LiveItemEvent, lang: Language): string {
         : `You sent meme answers to ${name}`;
   }
 }
+
+/**
+ * The item sheet closes by itself when the game moves on (phase is not
+ * reveal/board) or the offer is gone or unusable. A success view (`done`)
+ * survives a spent offer, but not a phase change.
+ */
+export function shouldCloseSheet(
+  phase: string | null,
+  offer: LiveItemOffer | null,
+  done: boolean,
+): boolean {
+  if (phase !== "reveal" && phase !== "board") return true;
+  if (done) return false;
+  return !offer || !offer.usable;
+}
+
+/** Counter that tells a late reply from the latest request. */
+export function createLatest() {
+  let n = 0;
+  return {
+    next: () => ++n,
+    isCurrent: (id: number) => id === n,
+  };
+}

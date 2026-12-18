@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuShield } from "react-icons/lu";
 import { quizLiveLanguage as t } from "../../data/languages";
 import type { Language } from "../../interfaces";
@@ -13,7 +13,15 @@ import type {
 import { Sheet } from "../app/Sheet";
 import { LiveAvatar } from "./LiveAvatar";
 import { ITEM_STYLE } from "./itemStyle";
-import { canPick, canTarget, ITEM_KINDS, refusalText, usedText } from "./playItem";
+import {
+  canPick,
+  canTarget,
+  createLatest,
+  ITEM_KINDS,
+  refusalText,
+  shouldCloseSheet,
+  usedText,
+} from "./playItem";
 
 const KIND_NAME: Record<LiveItemKind, (l: Language) => string> = {
   meme: t.itemMeme,
@@ -34,6 +42,7 @@ const KIND_HINT: Record<LiveItemKind, (l: Language) => string> = {
 export function PlayItemSheet({
   open,
   onClose,
+  phase,
   offer,
   loadTargets,
   useItem,
@@ -42,6 +51,8 @@ export function PlayItemSheet({
 }: {
   open: boolean;
   onClose: () => void;
+  /** Game phase; the sheet closes itself outside reveal/board. */
+  phase: string | null;
   offer: LiveItemOffer | null;
   loadTargets: () => Promise<LiveTarget[] | null>;
   useItem: (use: LiveItemUse) => Promise<LiveItemAck>;
@@ -58,9 +69,13 @@ export function PlayItemSheet({
   const [message, setMessage] = useState<string | null>(null);
   const [done, setDone] = useState<LiveItemEvent | null>(null);
 
+  const latest = useRef(createLatest());
+
   const reload = useCallback(async () => {
+    const id = latest.current.next();
     setLoading(true);
     const list = await loadTargets();
+    if (!latest.current.isCurrent(id)) return; // a newer load owns the state
     setLoading(false);
     setFailed(list === null);
     setTargets(list);
@@ -72,11 +87,17 @@ export function PlayItemSheet({
     if (!open) return;
     setKind(null);
     setTargetId(null);
+    setTargets(null);
+    setFailed(false);
     setMessage(null);
     setDone(null);
     setSending(false);
     void reload();
   }, [open, reload]);
+
+  useEffect(() => {
+    if (open && shouldCloseSheet(phase, offer, !!done)) onClose();
+  }, [open, phase, offer, done, onClose]);
 
   const send = async () => {
     if (!kind || !targetId || sending || !offer || !canPick(kind, offer)) return;

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   canPick,
   canTarget,
+  createLatest,
+  shouldCloseSheet,
   refusalText,
   usedText,
   ITEM_KINDS,
@@ -86,4 +88,27 @@ test("usedText: swap shows both numbers, meme names the victim", () => {
   const meme = usedText(event({ kind: "meme", amount: 0 }), "en");
   assert.match(meme, /meme/i);
   assert.match(meme, /Mali/);
+});
+
+test("shouldCloseSheet closes when the game moves on or the item is gone", () => {
+  const offer = { usable: true, memeOk: true } as never;
+  const spent = { usable: false, memeOk: false } as never;
+  assert.equal(shouldCloseSheet("reveal", offer, false), false);
+  assert.equal(shouldCloseSheet("board", offer, false), false);
+  assert.equal(shouldCloseSheet("intro", offer, false), true);
+  assert.equal(shouldCloseSheet("open", offer, false), true);
+  assert.equal(shouldCloseSheet(null, offer, false), true);
+  assert.equal(shouldCloseSheet("reveal", null, false), true);
+  assert.equal(shouldCloseSheet("reveal", spent, false), true);
+  // the success view outlives the spent item, but not a phase change
+  assert.equal(shouldCloseSheet("reveal", null, true), false);
+  assert.equal(shouldCloseSheet("open", null, true), true);
+});
+
+test("createLatest only treats the newest request as current", () => {
+  const l = createLatest();
+  const a = l.next();
+  const b = l.next();
+  assert.equal(l.isCurrent(a), false);
+  assert.equal(l.isCurrent(b), true);
 });
