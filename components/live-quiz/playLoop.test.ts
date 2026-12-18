@@ -183,3 +183,23 @@ test("msLeft: the deadline on this phone's clock", () => {
   assert.equal(msLeft(t, 40_000, 1000), 0, "never negative");
   assert.equal(msLeft(t, 19_000, -1000), 12_000);
 });
+
+test("full loop: loading → question → sending → result → loading", () => {
+  let s = INITIAL_PLAY_LOOP;
+  s = playLoop(s, { type: "opened", turn: turn() });
+  s = playLoop(s, { type: "sent" });
+  s = playLoop(s, { type: "answered", result: result() });
+  assert.equal(s.step, "result");
+  s = playLoop(s, { type: "next" });
+  assert.deepEqual(s, INITIAL_PLAY_LOOP);
+});
+
+test("refused round while sending keeps nothing of the old turn", () => {
+  const s = playLoop(at({ step: "sending", turn: turn() }), { type: "refused", reason: "round" });
+  assert.deepEqual(s, INITIAL_PLAY_LOOP);
+});
+
+test("phase final while sending ends the loop", () => {
+  const s = playLoop(at({ step: "sending", turn: turn() }), { type: "phase", phase: "final" });
+  assert.equal(s.step, "over");
+});

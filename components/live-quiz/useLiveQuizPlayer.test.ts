@@ -1356,3 +1356,41 @@ it("a late ack from the previous ticket's socket does not touch the new ticket's
   assert.equal(h.result.current.you, null);
   h.unmount();
 });
+
+it("playNext and playAnswer: an ok ack without you (older server) keeps the hook's you", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const mine = youFor("p1");
+  s.fire("you", mine);
+  const n = h.result.current.playNext();
+  s.ackLast({ ok: true, turn: playTurn(0) });
+  assert.equal((await n).ok, true);
+  assert.equal(h.result.current.you, mine);
+  const a = h.result.current.playAnswer({ round: 0, choices: [0] });
+  s.ackLast({
+    ok: true,
+    result: { round: 0, correct: false, fraction: 0, gamePoints: 0, basePoints: 0, speedPoints: 0, correctChoices: [1], acceptedAnswers: [], itemWon: false },
+  });
+  assert.equal((await a).ok, true);
+  assert.equal(h.result.current.you, mine);
+  h.unmount();
+});
+
+it("playAnswer: a different round while one waits is sent on its own", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  void h.result.current.playAnswer({ round: 2, choices: [1] });
+  void h.result.current.playAnswer({ round: 3, choices: [1] });
+  assert.equal(s.emits.length, 2);
+  h.unmount();
+});
+
+it("timeUp: needs a connection and sends nothing without one", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.equal(await h.result.current.timeUp(), false);
+  assert.equal(s.emits.length, 0);
+  h.unmount();
+});
