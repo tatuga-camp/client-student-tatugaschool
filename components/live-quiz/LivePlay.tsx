@@ -18,6 +18,7 @@ import {
   toggleChoice,
 } from "./answerDraft";
 import { PlayFinal } from "./PlayFinal";
+import { PlayItemSheet } from "./PlayItemSheet";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
@@ -175,7 +176,7 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState } = player;
+  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState, loadTargets, useItem } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
@@ -225,6 +226,17 @@ export function LivePlay({
   useEffect(() => {
     if (status === "kicked") onKicked();
   }, [status, onKicked]);
+
+  // Play style: the item sheet, and one sound when an item is won (not for
+  // an item already held when this screen loaded).
+  const [itemOpen, setItemOpen] = useState(false);
+  const hadItem = useRef<boolean | null>(null);
+  const holdsItem = !!you?.item;
+  useEffect(() => {
+    if (!you) return;
+    if (hadItem.current === false && holdsItem) play("item");
+    hadItem.current = holdsItem;
+  }, [you, holdsItem, play]);
 
   const phase = state?.phase ?? null;
   const questionIndex = state?.questionIndex ?? -1;
@@ -423,6 +435,7 @@ export function LivePlay({
         reveal={reveal}
         play={play}
         quiet={resultHeardBefore}
+        onOpenItem={() => setItemOpen(true)}
         lang={lang}
       />
     );
@@ -450,6 +463,15 @@ export function LivePlay({
       />
       {wipe > 0 && <div key={wipe} aria-hidden className="lq-wipe" />}
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">{body}</main>
+      <PlayItemSheet
+        open={itemOpen}
+        onClose={() => setItemOpen(false)}
+        offer={you?.item ?? null}
+        loadTargets={loadTargets}
+        useItem={useItem}
+        onUsed={() => play("used")}
+        lang={lang}
+      />
       <SwitchStudentSheet
         open={switching !== "no"}
         name={you?.name ?? ""}

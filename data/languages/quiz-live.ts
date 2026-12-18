@@ -259,6 +259,52 @@ export const quizLiveLanguage = {
     language === "th" ? "อันดับสูงสุด" : "Top players",
   thanksForPlaying: (language: Language) =>
     language === "th" ? "ขอบคุณที่ร่วมเล่น!" : "Thanks for playing!",
+
+  // Play style: items
+  itemWon: (language: Language) =>
+    language === "th" ? "คุณได้รับไอเทม!" : "You won an item!",
+  itemWonHint: (language: Language) =>
+    language === "th" ? "แตะเพื่อใช้กับเพื่อน" : "Tap to use it on a classmate",
+  itemSheetTitle: (language: Language) =>
+    language === "th" ? "เลือกไอเทม" : "Choose your item",
+  itemMeme: (language: Language) => (language === "th" ? "คำตอบมีม" : "Meme answers"),
+  itemSwap: (language: Language) => (language === "th" ? "สลับคะแนน" : "Swap points"),
+  itemSteal: (language: Language) => (language === "th" ? "ขโมย 200" : "Steal 200"),
+  itemMemeHint: (language: Language) =>
+    language === "th"
+      ? "คำถามถัดไปของเพื่อนจะเป็นรูปหน้าตลก"
+      : "Their next question shows silly faces",
+  itemSwapHint: (language: Language) =>
+    language === "th" ? "คะแนนของคุณกับเพื่อนสลับกัน" : "You and them trade scores",
+  itemStealHint: (language: Language) =>
+    language === "th" ? "ดึง 200 คะแนนจากเพื่อน" : "Take up to 200 points from them",
+  itemMemeOff: (language: Language) =>
+    language === "th" ? "ไม่มีคำถามถัดไปที่ใช้ได้" : "No next question can take it",
+  itemUseOn: (language: Language) => (language === "th" ? "ใช้กับ" : "Use it on"),
+  itemNoTargets: (language: Language) =>
+    language === "th" ? "ยังไม่มีเพื่อนให้เลือก" : "No one to pick yet",
+  itemTargetsFailed: (language: Language) =>
+    language === "th" ? "โหลดรายชื่อไม่ได้" : "Couldn't load the players",
+  itemShielded: (language: Language) =>
+    language === "th" ? "ถูกแกล้งแล้ว" : "Already hit",
+  itemPickKind: (language: Language) =>
+    language === "th" ? "เลือกไอเทมก่อน" : "Pick an item first",
+  itemUseKind: (language: Language, kind: "meme" | "swap" | "steal") =>
+    kind === "meme"
+      ? language === "th"
+        ? "ส่งคำตอบมีม"
+        : "Send meme answers"
+      : kind === "swap"
+        ? language === "th"
+          ? "สลับคะแนน"
+          : "Swap points"
+        : language === "th"
+          ? "ขโมย 200 คะแนน"
+          : "Steal 200 points",
+  itemSending: (language: Language) => (language === "th" ? "กำลังส่ง…" : "Sending…"),
+  itemPlace: (language: Language, place: number) =>
+    language === "th" ? `อันดับ ${place}` : ordinal(place),
+  itemClose: (language: Language) => (language === "th" ? "ปิด" : "Close"),
 };
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */

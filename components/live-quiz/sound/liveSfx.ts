@@ -3,7 +3,14 @@
 
 // Only this phone's own tap and result sounds (design 13): the class-wide
 // "go" as a question opens plays on the teacher's screen alone.
-export type PhoneSound = "tap" | "right" | "wrong";
+export type PhoneSound =
+  | "tap"
+  | "right"
+  | "wrong"
+  // Play style, this phone only: an item won, an item used, got pranked.
+  | "item"
+  | "used"
+  | "pranked";
 
 /** The slice of AudioContext this file uses (so a test can fake it). */
 type ParamLike = {
@@ -84,6 +91,16 @@ export function createPhoneSfx(makeContext: () => ContextLike | null = browserCo
     right: () =>
       [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, "triangle", 0.35, i * 0.07)),
     wrong: () => tone(220, 0.45, "sine", 0.5, 0, 150),
+    item: () =>
+      [659, 880, 1175].forEach((f, i) => tone(f, 0.3, "square", 0.18, i * 0.08)),
+    used: () => {
+      tone(440, 0.18, "sawtooth", 0.2, 0, 1100);
+      tone(1100, 0.12, "triangle", 0.25, 0.16);
+    },
+    pranked: () => {
+      tone(392, 0.22, "square", 0.2, 0, 330);
+      tone(262, 0.35, "square", 0.2, 0.2, 196);
+    },
   };
 
   return {

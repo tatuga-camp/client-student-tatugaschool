@@ -1,0 +1,68 @@
+// Pure helpers for the Play style's item sheet: which kinds and targets can
+// be chosen, and the short lines a refusal or a use shows. No React imports.
+import type { Language } from "../../interfaces";
+import type {
+  LiveItemAck,
+  LiveItemEvent,
+  LiveItemKind,
+  LiveItemOffer,
+  LiveTarget,
+} from "../../interfaces/LiveQuiz";
+
+export const ITEM_KINDS: readonly LiveItemKind[] = ["meme", "swap", "steal"];
+
+type Refusal = Extract<LiveItemAck, { ok: false }>["reason"];
+
+/** A kind can be chosen now; meme only when the next question can take it. */
+export function canPick(kind: LiveItemKind, offer: LiveItemOffer): boolean {
+  if (!offer.usable) return false;
+  return kind === "meme" ? offer.memeOk : true;
+}
+
+/** A shielded player was already hit in this pause. */
+export function canTarget(t: LiveTarget): boolean {
+  return !t.shielded;
+}
+
+export function refusalText(reason: Refusal, lang: Language): string {
+  const th = lang === "th";
+  switch (reason) {
+    case "none":
+      return th ? "คุณไม่มีไอเทมแล้ว" : "You have no item left";
+    case "phase":
+      return th ? "ตอนนี้ใช้ไอเทมไม่ได้" : "You can't use an item right now";
+    case "target":
+      return th ? "เลือกเพื่อนคนนี้ไม่ได้" : "You can't pick this player";
+    case "shielded":
+      return th ? "เพื่อนคนนี้ถูกแกล้งไปแล้วในรอบนี้" : "This player was already hit this round";
+    case "kind":
+      return th ? "ไอเทมนี้ใช้ไม่ได้ตอนนี้" : "That item can't be used now";
+    case "busy":
+      return th ? "ส่งไม่สำเร็จ ลองอีกครั้ง" : "Couldn't send, try again";
+  }
+}
+
+/** What the user did, from their own side, with the numbers of the event. */
+export function usedText(event: LiveItemEvent, lang: Language): string {
+  const th = lang === "th";
+  const name = event.to.name;
+  switch (event.kind) {
+    case "steal":
+      if (event.amount <= 0) {
+        return th
+          ? `${name} ไม่มีคะแนนให้ขโมย`
+          : `${name} had nothing to steal`;
+      }
+      return th
+        ? `คุณขโมย ${event.amount} คะแนนจาก ${name}`
+        : `You stole ${event.amount} points from ${name}`;
+    case "swap":
+      return th
+        ? `คุณสลับคะแนนกับ ${name}: ${event.by.before} → ${event.by.after}`
+        : `You swapped points with ${name}: ${event.by.before} → ${event.by.after}`;
+    case "meme":
+      return th
+        ? `คุณส่งคำตอบมีมให้ ${name}`
+        : `You sent meme answers to ${name}`;
+  }
+}

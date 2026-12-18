@@ -104,3 +104,25 @@ test("play resumes a context iOS left interrupted, and running() reports it", ()
   sfx.play("tap");
   assert.equal(log.resumed, before + 1);
 });
+
+test("the item sounds each play notes", () => {
+  const { ctx, log } = fakeContext();
+  const sfx = createPhoneSfx(() => ctx as never);
+  sfx.unlock();
+  for (const s of ["item", "used", "pranked"] as const) {
+    const before = log.oscillators;
+    sfx.play(s);
+    assert.ok(log.oscillators > before, `${s} makes sound`);
+  }
+});
+
+test("the item sounds are silent when muted", () => {
+  const { ctx, log } = fakeContext();
+  const sfx = createPhoneSfx(() => ctx as never);
+  sfx.unlock();
+  sfx.setMuted(true);
+  sfx.play("item");
+  sfx.play("used");
+  sfx.play("pranked");
+  assert.equal(log.oscillators, 0);
+});
