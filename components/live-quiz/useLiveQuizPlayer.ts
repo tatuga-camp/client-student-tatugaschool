@@ -16,6 +16,7 @@ import type {
   LiveTargetsAck,
   LiveYou,
 } from "../../interfaces/LiveQuiz";
+import { keepNewerYou } from "./playSelfView";
 
 export type LivePlayerStatus =
   | "connecting"
@@ -401,7 +402,9 @@ export function useLiveQuizPlayer(ticket: string | null): {
     });
     socket.on("you", (next) => {
       playerIdRef.current = next.playerId;
-      setYou(next);
+      // A pushed place update read before this phone's own answer landed
+      // would put its round and item back: keep the newer one.
+      setYou((current) => keepNewerYou(current, next));
     });
     socket.on("item", (event) => {
       const playerId = playerIdRef.current;

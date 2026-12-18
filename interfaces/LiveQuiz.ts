@@ -29,8 +29,7 @@ export type LiveState = {
   playerCount: number; answeredCount: number; paused: boolean; hostConnected: boolean;
   waitingCount: number;             // connected players (not removed) with no answer to the current question yet
   seq: number;                      // grows with every phase move or meta change; drop a state whose seq is lower than the last one shown
-  /** The time target as epoch ms once a TIME game has started, else null. Missing from a server older than Play style. */
-  endsAt?: number | null;
+  endsAt?: number | null;           // Play only: the time target (epoch ms) once a TIME game has started, else null; absent in Classic
 };
 export type LiveStanding = { playerId: string; name: string; photo: string; gameScore: number; place: number; placeChange: number };
 export type LiveReveal = {
@@ -70,6 +69,8 @@ export type LiveTargetsAck = { ok: true; targets: LiveTarget[] } | { ok: false }
 export type LiveItemUse = { kind: LiveItemKind; targetId: string };
 export type LiveItemParty = { playerId: string; name: string; photo: string; before: number; after: number };
 export type LiveItemEvent = { id: string; kind: LiveItemKind; by: LiveItemParty; to: LiveItemParty; amount: number; at: number };
+/** Sent to a teacher's screen that connects while a Play game is at play: the latest item events (at most 20), oldest first, for its "latest pranks" list only (no banners, no sounds). */
+export type LiveItems = { events: LiveItemEvent[] };
 export type LiveItemAck = { ok: true; event: LiveItemEvent; you: LiveYou } | { ok: false; reason: 'none' | 'phase' | 'target' | 'shielded' | 'kind' | 'busy' };
 /** A class game's grade write: written = scores saved, kept = a better score was already there, notGraded = no grade (no work record, not assigned, or a teacher override). */
 export type LiveGradeCounts = { written: number; kept: number; notGraded: number };

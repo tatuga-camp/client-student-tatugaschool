@@ -14,6 +14,7 @@ import { LiveAvatar } from "./LiveAvatar";
 import { ITEM_STYLE } from "./itemStyle";
 import {
   canTarget,
+  closeAfterUse,
   createLatest,
   ITEM_KINDS,
   refusalText,
@@ -102,6 +103,15 @@ export function PlayItemSheet({
   useEffect(() => {
     if (open && shouldCloseSheet(phase, holds, sheetHolding(sending, done))) onClose();
   }, [open, phase, holds, sending, done, onClose]);
+
+  // The confirmation closes by itself after a moment; Close still works.
+  // onClose is read through a ref: a parent re-render must not restart it.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    return closeAfterUse(done, () => onCloseRef.current());
+  }, [open, done]);
 
   const send = async () => {
     if (!kind || !targetId || sending || !holds) return;

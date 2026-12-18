@@ -10,7 +10,7 @@ import type {
 } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { readyToSend, toggleChoice } from "./answerDraft";
-import { INITIAL_PLAY_LOOP, msLeft, playLoop, resultWaitMs } from "./playLoop";
+import { canOpenItem, INITIAL_PLAY_LOOP, msLeft, playLoop, resultWaitMs } from "./playLoop";
 import { PlayQuestion } from "./PlayQuestion";
 import { NEXT_RETRY_MS, playAnswerFor } from "./playSelfView";
 import { PlaySelfHeader } from "./PlaySelfHeader";
@@ -60,6 +60,15 @@ export function PlaySelf({
   const [stored, setDraft] = useState<Draft>(() => emptyDraft(-1));
   const [timedOut, setTimedOut] = useState(false);
   const holdsItem = you.item === true;
+  // Read by the result timer when it starts and fires, so a `you` pushed
+  // meanwhile (places move with other players' answers) does not restart it,
+  // and a sheet opened just as it fires still holds the next question.
+  const holdsItemRef = useRef(holdsItem);
+  holdsItemRef.current = holdsItem;
+  const itemOpenRef = useRef(itemOpen);
+  itemOpenRef.current = itemOpen;
+  const loopRef = useRef(loop);
+  loopRef.current = loop;
 
   const alive = useRef(true);
   useEffect(() => {
@@ -94,12 +103,16 @@ export function PlaySelf({
     return () => window.clearTimeout(id);
   }, [loop]);
 
-  // The result moves on by itself, unless the item sheet is open.
+  // The result moves on by itself, unless the item sheet is open (also
+  // checked as the timer fires: the sheet may have opened in between).
   useEffect(() => {
     if (loop.step !== "result" || itemOpen) return;
-    const id = window.setTimeout(() => dispatch({ type: "next" }), resultWaitMs(holdsItem));
+    const id = window.setTimeout(
+      () => dispatch({ type: "next", held: itemOpenRef.current }),
+      resultWaitMs(holdsItemRef.current),
+    );
     return () => window.clearTimeout(id);
-  }, [loop.step, itemOpen, holdsItem]);
+  }, [loop.step, itemOpen]);
 
   const turn = loop.turn;
   const now = useNow(loop.step === "question", 250);
@@ -153,8 +166,11 @@ export function PlaySelf({
         timedOut={timedOut}
         question={turn.question}
         you={you}
-        onOpenItem={onOpenItem}
-        onNext={() => dispatch({ type: "next" })}
+        onOpenItem={() => {
+          // A tap that lands as the result leaves (the timer fired) opens nothing.
+          if (canOpenItem(loopRef.current)) onOpenItem();
+        }}
+        onNext={() => dispatch({ type: "next", held: itemOpenRef.current })}
         lang={lang}
       />
     );

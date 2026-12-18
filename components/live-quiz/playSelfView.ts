@@ -82,6 +82,25 @@ export function playAnswerFor(
   return { round: turn.round, choices: [...picked] };
 }
 
+/**
+ * The `you` to keep when the server pushes one. In a Play game a pushed `you`
+ * (a place update, read on any server instance) can be older than the one
+ * this phone just got with its own answer: one with a lower round is
+ * dropped, so the item card and round do not step back.
+ */
+export function keepNewerYou(current: LiveYou | null, pushed: LiveYou): LiveYou {
+  if (
+    current &&
+    current.playerId === pushed.playerId &&
+    typeof current.round === "number" &&
+    typeof pushed.round === "number" &&
+    pushed.round < current.round
+  ) {
+    return current;
+  }
+  return pushed;
+}
+
 /** How a Play result reads; a time-out that scored nothing is no answer. */
 export function playResultTone(
   result: LivePlayResult | null,

@@ -30,7 +30,11 @@ export type PlayLoopEvent =
   | { type: "sent" }
   | { type: "answered"; result: LivePlayResult }
   | { type: "refused"; reason: Refusal }
-  | { type: "next" }
+  /**
+   * Leave the result for the next question. `held`: the item sheet is open
+   * (read when the timer fired), so the next question must not start yet.
+   */
+  | { type: "next"; held?: boolean }
   | { type: "phase"; phase: LivePhase };
 
 export const INITIAL_PLAY_LOOP: PlayLoopState = {
@@ -74,7 +78,7 @@ export function playLoop(state: PlayLoopState, event: PlayLoopEvent): PlayLoopSt
           return { step: "over", turn: null, result: null, error: null };
       }
     case "next":
-      if (state.step !== "result") return state;
+      if (state.step !== "result" || event.held) return state;
       return INITIAL_PLAY_LOOP;
     case "phase":
       if (event.phase === "play") return state;
@@ -84,6 +88,11 @@ export function playLoop(state: PlayLoopState, event: PlayLoopEvent): PlayLoopSt
 
 export function resultWaitMs(holdsItem: boolean): number {
   return holdsItem ? RESULT_WAIT_ITEM_MS : RESULT_WAIT_MS;
+}
+
+/** The item card opens the sheet only from a result still on screen. */
+export function canOpenItem(state: PlayLoopState): boolean {
+  return state.step === "result";
 }
 
 /**

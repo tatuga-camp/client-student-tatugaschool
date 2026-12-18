@@ -103,6 +103,29 @@ export function sheetHolding(sending: boolean, done: unknown): boolean {
   return sending || !!done;
 }
 
+/** How long a use's confirmation stays before the sheet closes by itself. */
+export const USED_AUTO_CLOSE_MS = 3000;
+
+type Timers = {
+  setTimeout: (fn: () => void, ms: number) => unknown;
+  clearTimeout: (id: never) => void;
+};
+
+/**
+ * Closes the sheet USED_AUTO_CLOSE_MS after a use went through, so a child
+ * who does not tap Close goes on playing (an open sheet holds the next
+ * question). Returns the cleanup (nothing to clean when there is no use).
+ */
+export function closeAfterUse(
+  done: unknown,
+  onClose: () => void,
+  timers: Timers = globalThis as unknown as Timers,
+): () => void {
+  if (!done) return () => {};
+  const id = timers.setTimeout(onClose, USED_AUTO_CLOSE_MS);
+  return () => timers.clearTimeout(id as never);
+}
+
 /** Counter that tells a late reply from the latest request. */
 export function createLatest() {
   let n = 0;

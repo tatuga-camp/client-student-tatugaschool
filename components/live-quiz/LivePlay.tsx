@@ -17,6 +17,7 @@ import {
   timeRanOut,
   toggleChoice,
 } from "./answerDraft";
+import { HeaderIconButton } from "./HeaderIconButton";
 import { PlayFinal } from "./PlayFinal";
 import { PlayItemSheet } from "./PlayItemSheet";
 import { PrankNote } from "./PrankNote";
@@ -120,28 +121,26 @@ function Header({
           {t.liveTag(lang)}
         </span>
       ) : null}
-      <button
-        type="button"
-        onClick={() => onMute(!muted)}
-        aria-label={muted ? t.unmuteSound(lang) : t.muteSound(lang)}
-        aria-pressed={muted}
-        className={`ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
-          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
-        }`}
-      >
-        {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
-      </button>
-      <button
-        type="button"
-        onClick={onSwitch}
-        aria-label={t.signOut(lang)}
-        title={t.signOut(lang)}
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${
-          blue ? "bg-white/15 text-white" : "bg-primary-color/10 text-primary-color"
-        }`}
-      >
-        <LuLogOut aria-hidden />
-      </button>
+      {/* 44 px touch targets, side by side; the last one reaches into the
+          header's right padding so the circles sit where they did. */}
+      <div className="-mr-1.5 ml-auto flex shrink-0">
+        <HeaderIconButton
+          blue={blue}
+          onClick={() => onMute(!muted)}
+          label={muted ? t.unmuteSound(lang) : t.muteSound(lang)}
+          pressed={muted}
+        >
+          {muted ? <LuVolumeX aria-hidden /> : <LuVolume2 aria-hidden />}
+        </HeaderIconButton>
+        <HeaderIconButton
+          blue={blue}
+          onClick={onSwitch}
+          label={t.signOut(lang)}
+          title={t.signOut(lang)}
+        >
+          <LuLogOut aria-hidden />
+        </HeaderIconButton>
+      </div>
     </div>
   );
 }
