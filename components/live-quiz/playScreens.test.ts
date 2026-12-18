@@ -7,6 +7,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
+  LivePlayTurn,
   LiveQuestion,
   LiveReveal,
   LiveState,
@@ -608,12 +609,22 @@ test("PlayChoices without meme still shows the choice text", () => {
   assert.ok(!html.includes("<svg"));
 });
 
-test("PlayQuestion: a meme round names who did it and shows faces", () => {
+const playTurn = (q: LiveQuestion, meme: LivePlayTurn["meme"] = null): LivePlayTurn => ({
+  round: 5,
+  question: q,
+  openedAt: 0,
+  deadlineAt: 20_000,
+  serverNow: 0,
+  meme,
+});
+
+test("PlayQuestion: a Play turn with a meme names who did it and shows faces", () => {
   const q = question();
   const html = renderToStaticMarkup(
     withQuery(h(PlayQuestion, {
-      state: state({ question: q }),
+      state: state({ phase: "play", question: null, openedAt: null, deadlineAt: null }),
       question: q,
+      turn: playTurn(q, { byName: "Mali" }),
       now: 0,
       offset: 0,
       draft: { picked: [], blanks: [], sending: false, failed: false },
@@ -621,7 +632,6 @@ test("PlayQuestion: a meme round names who did it and shows faces", () => {
       onTap: noop,
       onBlanks: noop,
       onSend: noop,
-      memeBy: "Mali",
       lang: "en",
     })),
   );
@@ -629,6 +639,52 @@ test("PlayQuestion: a meme round names who did it and shows faces", () => {
   assert.ok(html.includes("<svg"));
   assert.ok(!html.includes("Choice text 0"));
   assert.ok(html.includes("Which planet is closest to the Sun?"), "the prompt is not hidden");
+});
+
+test("PlayQuestion: a Play turn's own clock drives the timer bar", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({ phase: "play", question: null, openedAt: null, deadlineAt: null }),
+      question: q,
+      turn: playTurn(q),
+      now: 10_000,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      lang: "en",
+    })),
+  );
+  assert.match(html, /scaleX\(0\.5\)/);
+  assert.ok(html.includes("Choice text 0"), "no meme: real texts");
+});
+
+test("PlayQuestion: a Play turn always shows the question on the phone", () => {
+  const q = question();
+  const html = renderToStaticMarkup(
+    withQuery(h(PlayQuestion, {
+      state: state({
+        phase: "play",
+        question: null,
+        settings: { ...state().settings, style: "PLAY", questionOnPhones: false },
+      }),
+      question: q,
+      turn: playTurn(q),
+      now: 0,
+      offset: 0,
+      draft: { picked: [], blanks: [], sending: false, failed: false },
+      ready: false,
+      onTap: noop,
+      onBlanks: noop,
+      onSend: noop,
+      lang: "en",
+    })),
+  );
+  assert.doesNotMatch(html, /Read the question on the big screen/);
+  assert.ok(html.includes("Which planet is closest to the Sun?"));
 });
 
 test("PrankNote: names the prankster, shows the victim and the new score", () => {
@@ -662,11 +718,12 @@ test("PrankNote: a meme shows no points line", () => {
   assert.ok(!html.includes("คะแนนของคุณ"));
 });
 
-// ---- C3 extra tests: pranks, meme and repeating-game edges ----
+// ---- pranks and meme edges ----
 
-const memeProps = (q: LiveQuestion, extra: Record<string, unknown> = {}) => ({
-  state: state({ question: q }),
+const memeProps = (q: LiveQuestion, meme: LivePlayTurn["meme"]) => ({
+  state: state({ phase: "play", question: null }),
   question: q,
+  turn: playTurn(q, meme),
   now: 0,
   offset: 0,
   draft: { picked: [], blanks: [], sending: false, failed: false },
@@ -675,20 +732,19 @@ const memeProps = (q: LiveQuestion, extra: Record<string, unknown> = {}) => ({
   onBlanks: noop,
   onSend: noop,
   lang: "en" as const,
-  ...extra,
 });
 
-test("PlayQuestion: no memeBy shows the real choice text and no prank line", () => {
+test("PlayQuestion: no meme shows the real choice text and no prank line", () => {
   const q = question();
-  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q))));
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, null))));
   assert.ok(html.includes("Choice text 0"));
   assert.ok(!html.includes("sent you meme answers"));
   assert.ok(!html.includes("<svg"));
 });
 
-test("PlayQuestion: a FILL_BLANK never draws meme faces even if memeBy leaks in", () => {
+test("PlayQuestion: a FILL_BLANK never draws meme faces even if a meme leaks in", () => {
   const q = question({ type: "FILL_BLANK", blankCount: 2, choices: [], buttonsOk: false });
-  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, { memeBy: "Mali" }))));
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, { byName: "Mali" }))));
   assert.ok(!html.includes("sent you meme answers"));
   assert.ok(!html.includes("<svg"));
 });

@@ -3,11 +3,17 @@ import { useState } from "react";
 import { LuFileText, LuZoomIn } from "react-icons/lu";
 import { Sheet } from "../app/Sheet";
 import type { Language } from "../../interfaces";
-import type { LiveAttachment, LiveQuestion, LiveState } from "../../interfaces/LiveQuiz";
+import type {
+  LiveAttachment,
+  LivePlayTurn,
+  LiveQuestion,
+  LiveState,
+} from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { promptSegments } from "../../utils/quizTake";
 import { PlayBlanks } from "./PlayBlanks";
 import { PlayChoices } from "./PlayChoices";
+import { memeByFor } from "./playPrank";
 import { ClipButton } from "./PlayWatch";
 
 const PdfViewerSheet = dynamic(() => import("../quiz/PdfViewerSheet"), {
@@ -104,17 +110,19 @@ function Attachment({
 
 /** The bar that drains to the deadline; red for the last 3 seconds. */
 function TimerBar({
-  state,
+  openedAt,
+  deadlineAt,
   now,
   offset,
 }: {
-  state: LiveState;
+  openedAt: number | null;
+  deadlineAt: number | null;
   now: number;
   offset: number;
 }) {
-  if (state.openedAt === null || state.deadlineAt === null) return null;
-  const total = Math.max(1, state.deadlineAt - state.openedAt);
-  const left = Math.max(0, state.deadlineAt - offset - now);
+  if (openedAt === null || deadlineAt === null) return null;
+  const total = Math.max(1, deadlineAt - openedAt);
+  const left = Math.max(0, deadlineAt - offset - now);
   const share = Math.min(1, left / total);
   return (
     <div className="h-2 w-full shrink-0 overflow-hidden rounded-full bg-white/25">
@@ -175,8 +183,12 @@ type Props = {
   onTap: (index: number) => void;
   onBlanks: (blanks: string[]) => void;
   onSend: () => void;
-  /** Who sent this player meme answers for this round, or null. */
-  memeBy?: string | null;
+  /**
+   * Play style: this player's own question. Its clock drives the timer, its
+   * meme turns the choices into faces, and the question is always on the
+   * phone. Absent in Classic.
+   */
+  turn?: LivePlayTurn;
   lang: Language;
 };
 
@@ -195,12 +207,16 @@ export function PlayQuestion({
   onTap,
   onBlanks,
   onSend,
-  memeBy = null,
+  turn,
   lang,
 }: Props) {
   // The setting decides, not an empty prompt: a picture-only question with
-  // the question on phones still shows its choice texts.
-  const onPhone = state.settings.questionOnPhones;
+  // the question on phones still shows its choice texts. A Play turn is
+  // always on the phone (no big screen shows it).
+  const onPhone = turn ? true : state.settings.questionOnPhones;
+  const memeBy = memeByFor(turn ?? null);
+  const openedAt = turn ? turn.openedAt : state.openedAt;
+  const deadlineAt = turn ? turn.deadlineAt : state.deadlineAt;
   const locked = draft.sending;
   return (
     <div className="flex flex-1 flex-col gap-3 px-4 pb-6 pt-1">
@@ -224,7 +240,7 @@ export function PlayQuestion({
       {question.attachment && (
         <Attachment attachment={question.attachment} lang={lang} />
       )}
-      <TimerBar state={state} now={now} offset={offset} />
+      <TimerBar openedAt={openedAt} deadlineAt={deadlineAt} now={now} offset={offset} />
       {question.type === "MULTIPLE" && (
         <p className="text-center text-xs font-semibold text-white/85">
           {t.pickAllThatApply(lang)}
@@ -261,7 +277,7 @@ export function PlayQuestion({
             locked={locked}
             lettersOnly={!onPhone}
             meme={memeBy !== null}
-            round={state.questionIndex}
+            round={turn?.round ?? 0}
             lang={lang}
           />
           {question.type === "MULTIPLE" && (
