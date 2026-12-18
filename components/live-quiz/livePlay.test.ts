@@ -346,3 +346,48 @@ test("LivePlay: a Classic header keeps n / total", () => {
   const html = render({ state: state({ phase: "open" }), you: you() });
   assert.match(html, /4 \/ 12/);
 });
+
+const playState = (extra: Partial<LiveState> = {}) =>
+  state({
+    phase: "play",
+    settings: { ...state().settings, style: "PLAY", end: "TIME", endMinutes: 10, endPoints: null },
+    questionIndex: -1,
+    question: null,
+    openedAt: null,
+    deadlineAt: null,
+    endsAt: Date.now() + 372_000,
+    ...extra,
+  });
+
+test("LivePlay: at play the phone runs its own loop on the blue background", () => {
+  const html = render({ state: playState(), you: you({ round: 0 }) });
+  assert.match(html, /Getting your next question…/);
+  assert.match(html, /3,420/);
+  assert.match(html, /06:1[12]/);
+  assert.match(html, /from-primary-color-focus/);
+  // The teacher's screen is not needed in Play: no "Waiting for the teacher".
+  const away = render({ state: playState({ hostConnected: false }), you: you() });
+  assert.doesNotMatch(away, /Waiting for the teacher/);
+});
+
+test("LivePlay: a Play game at final shows the final place (questionIndex stays -1)", () => {
+  const final = {
+    standings: [{ playerId: "p1", name: "Nida", photo: "", gameScore: 3420, place: 2, placeChange: 0 }],
+    playedAll: false,
+    gradesSaved: false,
+  };
+  const html = render({ state: playState({ phase: "final" }), you: you({ round: 6 }), final });
+  assert.match(html, /You finished 2nd/);
+  // Ended before anyone played: the plain message.
+  const none = render({
+    state: playState({ phase: "final" }),
+    you: you({ round: 0, gameScore: 0 }),
+    final: { ...final, standings: [{ ...final.standings[0], gameScore: 0 }] },
+  });
+  assert.doesNotMatch(none, /You finished/);
+});
+
+test("LivePlay: a Classic game ended in the lobby still shows the plain message", () => {
+  const html = render({ state: state({ phase: "final", questionIndex: -1, question: null }), you: you() });
+  assert.doesNotMatch(html, /You finished/);
+});

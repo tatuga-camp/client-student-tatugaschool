@@ -23,6 +23,8 @@ import { PrankNote } from "./PrankNote";
 import { PlayIntro } from "./PlayIntro";
 import { PlayQuestion } from "./PlayQuestion";
 import { PlayResult } from "./PlayResult";
+import { PlaySelf } from "./PlaySelf";
+import { playNeverPlayed } from "./playSelfView";
 import { PlaySent } from "./PlaySent";
 import { PlayWaiting } from "./PlayWaiting";
 import { PlayWatch } from "./PlayWatch";
@@ -30,6 +32,7 @@ import { ReconnectStrip } from "./ReconnectStrip";
 import { SwitchStudentSheet } from "./SwitchStudentSheet";
 import { usePhoneSound } from "./sound/usePhoneSound";
 import { useLiveQuizPlayer } from "./useLiveQuizPlayer";
+import { useNow } from "./useNow";
 import { useWakeLock } from "./useWakeLock";
 
 /** What this phone has picked or typed for one question, and how sending went. */
@@ -52,20 +55,8 @@ const emptyDraft = (question: number): Draft => ({
   outcome: "idle",
 });
 
-// Phases drawn on the blue question background.
-const BLUE_PHASES = new Set<LiveState["phase"]>(["intro", "watch", "open", "closed"]);
-
-/** Ticks while `active`, for the timer. */
-function useNow(active: boolean, everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(id);
-  }, [active, everyMs]);
-  return now;
-}
+// Phases drawn on the blue question background (play: the Play loop).
+const BLUE_PHASES = new Set<LiveState["phase"]>(["intro", "watch", "open", "closed", "play"]);
 
 function Header({
   state,
@@ -177,7 +168,10 @@ export function LivePlay({
 }) {
   const lang = useGetLanguage().data ?? "en";
   const player = useLiveQuizPlayer(ticket);
-  const { status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState, loadTargets, useItem, itemEvent } = player;
+  const {
+    status, state, you, reveal, final, offset, answer, retry, leave, droppedBeforeState,
+    loadTargets, useItem, itemEvent, playNext, playAnswer, timeUp,
+  } = player;
   const refused = status === "gone" && !state;
   const over = status === "kicked" || status === "gone";
   useWakeLock(!over);
@@ -255,6 +249,8 @@ export function LivePlay({
 
   const phase = state?.phase ?? null;
   const questionIndex = state?.questionIndex ?? -1;
+  // A Play game: questionIndex stays -1, each phone runs its own questions.
+  const isPlay = state?.settings.style === "PLAY";
 
   // The first state this screen saw. A reload during a reveal shows the
   // result again without playing its sound a second time.
@@ -361,11 +357,28 @@ export function LivePlay({
   } else if (phase === "final" || phase === "ended" || status === "gone") {
     // Ended in the lobby or before any result: no place or score to show.
     body =
-      (final || phase === "final") && !gameNeverPlayed(questionIndex, you, final) ? (
+      (final || phase === "final") &&
+      !(isPlay ? playNeverPlayed(you, final) : gameNeverPlayed(questionIndex, you, final)) ? (
         <PlayFinal you={you} final={final} lang={lang} />
       ) : (
         <Message text={t.gone(lang)} />
       );
+  } else if (phase === "play") {
+    body = (
+      <PlaySelf
+        key={state.gameId}
+        state={state}
+        you={you}
+        offset={offset}
+        playNext={playNext}
+        playAnswer={playAnswer}
+        timeUp={timeUp}
+        play={play}
+        itemOpen={itemOpen}
+        onOpenItem={() => setItemOpen(true)}
+        lang={lang}
+      />
+    );
   } else if (phase === "lobby") {
     body = <PlayWaiting you={you} onSwitch={askSwitch} lang={lang} />;
   } else if (phase === "intro") {
@@ -471,7 +484,8 @@ export function LivePlay({
       />
       <ReconnectStrip
         status={status}
-        hostConnected={state?.hostConnected}
+        // In Play the phones go on without the teacher's screen.
+        hostConnected={phase === "play" ? true : state?.hostConnected}
         paused={state?.paused}
         lang={lang}
       />
@@ -498,7 +512,7 @@ export function LivePlay({
       <SwitchStudentSheet
         open={switching !== "no"}
         name={you?.name ?? ""}
-        started={questionIndex >= 0}
+        started={questionIndex >= 0 || phase === "play"}
         busy={switching === "leaving"}
         onCancel={() => setSwitching("no")}
         onConfirm={signOut}
