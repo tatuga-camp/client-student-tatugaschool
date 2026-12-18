@@ -260,9 +260,31 @@ export const quizLiveLanguage = {
   thanksForPlaying: (language: Language) =>
     language === "th" ? "ขอบคุณที่ร่วมเล่น!" : "Thanks for playing!",
 
+  // Play style: the phone's own loop
+  playPointsCaption: (language: Language) => (language === "th" ? "คะแนน" : "Points"),
+  playPlaceCaption: (language: Language) => (language === "th" ? "อันดับ" : "Place"),
+  playPlace: (language: Language, place: number) =>
+    language === "th" ? `${place}` : ordinal(place),
+  playTimeCaption: (language: Language) =>
+    language === "th" ? "เวลาที่เหลือ" : "Time left",
+  playTargetCaption: (language: Language) =>
+    language === "th" ? "เป้าหมาย" : "First to",
+  playLoading: (language: Language) =>
+    language === "th" ? "กำลังโหลดข้อต่อไป…" : "Getting your next question…",
+  playRetrying: (language: Language) =>
+    language === "th"
+      ? "โหลดคำถามไม่สำเร็จ กำลังลองใหม่…"
+      : "Could not get the question. Trying again…",
+  playOver: (language: Language) =>
+    language === "th" ? "เกมจบแล้ว กำลังรอผล…" : "The game is over. Waiting for the results…",
+  nextQuestion: (language: Language) =>
+    language === "th" ? "ข้อต่อไป" : "Next question",
+
   // Play style: items
   itemWon: (language: Language) =>
     language === "th" ? "คุณได้รับไอเทม!" : "You won an item!",
+  itemHeld: (language: Language) =>
+    language === "th" ? "คุณมีไอเทมอยู่!" : "You have an item!",
   itemWonHint: (language: Language) =>
     language === "th" ? "แตะเพื่อใช้กับเพื่อน" : "Tap to use it on a classmate",
   itemSheetTitle: (language: Language) =>

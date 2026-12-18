@@ -18,7 +18,7 @@ import {
   targetLabel,
   TIME_UP_RESEND_MS,
   timeLeftMs,
-} from "./playSelf";
+} from "./playSelfView";
 
 const question = (extra: Partial<LiveQuestion> = {}): LiveQuestion => ({
   index: 2,
