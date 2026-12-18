@@ -8,6 +8,9 @@ import type {
   LiveAnswerAck,
   LiveItemAck,
   LiveItemEvent,
+  LivePlayAnswerAck,
+  LivePlayNextAck,
+  LivePlayTurn,
   LiveState,
   LiveTarget,
   LiveTargetsAck,
@@ -163,7 +166,7 @@ class FakeSocket {
     this.failAcks();
     this.fire("disconnect", "transport close");
   }
-  ackLast(ack: LiveAnswerAck | LiveItemAck | LiveTargetsAck) {
+  ackLast(ack: LiveAnswerAck | LiveItemAck | LiveTargetsAck | LivePlayNextAck | LivePlayAnswerAck | { ok: boolean }) {
     const e = this.emits[this.emits.length - 1] as {
       ack: Ack;
       done?: boolean;
@@ -935,7 +938,6 @@ function itemEvent(id: string, by: string, to: string, extra: Partial<LiveItemEv
     by: { playerId: by, name: by, photo: "", before: 500, after: 700 },
     to: { playerId: to, name: to, photo: "", before: 900, after: 700 },
     amount: 200,
-    questionIndex: 1,
     at: 1_000,
     ...extra,
   };
@@ -950,7 +952,7 @@ const target = (playerId: string, place: number): LiveTarget => ({
   shielded: false,
 });
 
-it("a you without item or prank (old server) is shown as it came; no item event yet", () => {
+it("a you without item or round (Classic, old server) is shown as it came; no item event yet", () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
   s.serverConnect();
@@ -958,24 +960,18 @@ it("a you without item or prank (old server) is shown as it came; no item event 
   s.fire("you", old);
   assert.equal(h.result.current.you, old);
   assert.equal(h.result.current.you?.item, undefined);
-  assert.equal(h.result.current.you?.prank, undefined);
+  assert.equal(h.result.current.you?.round, undefined);
   assert.equal(h.result.current.itemEvent, null);
   h.unmount();
 });
 
-it("a you with item and prank keeps them", () => {
+it("a you with item and round keeps them", () => {
   const h = renderHook(() => useLiveQuizPlayer("T1"));
   const s = sockets[0];
   s.serverConnect();
-  s.fire(
-    "you",
-    youFor("p1", {
-      item: { usable: true, memeOk: false },
-      prank: { kind: "meme", byName: "Ben", questionIndex: 3 },
-    }),
-  );
-  assert.deepEqual(h.result.current.you?.item, { usable: true, memeOk: false });
-  assert.deepEqual(h.result.current.you?.prank, { kind: "meme", byName: "Ben", questionIndex: 3 });
+  s.fire("you", youFor("p1", { item: true, round: 3 }));
+  assert.equal(h.result.current.you?.item, true);
+  assert.equal(h.result.current.you?.round, 3);
   h.unmount();
 });
 
@@ -1079,9 +1075,24 @@ it("useItem: sends item:use once and gives the server's ack", async () => {
   assert.equal(s.emits[0].event, "item:use");
   assert.deepEqual(s.emits[0].payload, { kind: "steal", targetId: "p2" });
   assert.equal(await peek(p), "pending");
-  const ack: LiveItemAck = { ok: true, event: itemEvent("e1", "p1", "p2") };
+  const after = youFor("p1", { item: false, gameScore: 1200 });
+  const ack: LiveItemAck = { ok: true, event: itemEvent("e1", "p1", "p2"), you: after };
   s.ackLast(ack);
   assert.deepEqual(await p, ack);
+  assert.equal(h.result.current.you, after, "the ack's you replaces the hook's");
+  h.unmount();
+});
+
+it("useItem: an ok ack without you (older server) keeps the hook's you", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const mine = youFor("p1", { item: true });
+  s.fire("you", mine);
+  const p = h.result.current.useItem({ kind: "steal", targetId: "p2" });
+  s.ackLast({ ok: true, event: itemEvent("e1", "p1", "p2") } as unknown as LiveItemAck);
+  assert.equal((await p).ok, true);
+  assert.equal(h.result.current.you, mine);
   h.unmount();
 });
 
@@ -1120,5 +1131,228 @@ it("useItem: a timeout, a drop or no connection is busy, and nothing is re-sent 
   assert.deepEqual(await dropped, { ok: false, reason: "busy" });
   s.serverConnect();
   assert.equal(s.emits.length, 2, "the item is not sent again on reconnect");
+  h.unmount();
+});
+
+// ------------------------------------------------- Play style: the own loop
+
+function playTurn(round: number, extra: Partial<LivePlayTurn> = {}): LivePlayTurn {
+  return {
+    round,
+    question: {
+      index: round % 3,
+      type: "SINGLE",
+      prompt: "Q",
+      attachment: null,
+      choices: [{ text: "a", imageUrl: null }, { text: "b", imageUrl: null }],
+      blankCount: 0,
+      buttonsOk: true,
+    },
+    openedAt: 1_000,
+    deadlineAt: 21_000,
+    serverNow: 1_000,
+    meme: null,
+    ...extra,
+  };
+}
+
+it("playNext: asks with play:next and gives the turn; the ack's you replaces the hook's", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("you", youFor("p1"));
+  const p = h.result.current.playNext();
+  assert.equal(s.emits.length, 1);
+  assert.equal(s.emits[0].event, "play:next");
+  assert.deepEqual(s.emits[0].payload, {});
+  assert.equal(await peek(p), "pending");
+  const you = youFor("p1", { round: 2, item: false });
+  const ack: LivePlayNextAck = { ok: true, turn: playTurn(2), you };
+  s.ackLast(ack);
+  assert.deepEqual(await p, ack);
+  assert.equal(h.result.current.you, you);
+  h.unmount();
+});
+
+it("playNext: a refusal comes back as it is and keeps the hook's you", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const mine = youFor("p1");
+  s.fire("you", mine);
+  const p = h.result.current.playNext();
+  s.ackLast({ ok: false, reason: "phase" });
+  assert.deepEqual(await p, { ok: false, reason: "phase" });
+  assert.equal(h.result.current.you, mine);
+  h.unmount();
+});
+
+it("playNext: a timeout, a drop or no connection is busy, and nothing is re-sent on reconnect", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.deepEqual(await h.result.current.playNext(), { ok: false, reason: "busy" });
+  assert.equal(s.emits.length, 0, "not connected: nothing sent");
+
+  s.serverConnect();
+  const timedOut = h.result.current.playNext();
+  s.emits[0].ack(new Error("operation has timed out"));
+  assert.deepEqual(await timedOut, { ok: false, reason: "busy" });
+
+  const dropped = h.result.current.playNext();
+  s.transportDrop();
+  assert.deepEqual(await dropped, { ok: false, reason: "busy" });
+  s.serverConnect();
+  assert.equal(s.emits.length, 2, "not sent again on reconnect");
+  h.unmount();
+});
+
+it("playNext: kicked after a kick", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("kicked", {});
+  assert.deepEqual(await h.result.current.playNext(), { ok: false, reason: "kicked" });
+  h.unmount();
+});
+
+it("playAnswer: sends play:answer and gives the result; the ack's you replaces the hook's", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("you", youFor("p1"));
+  const p = h.result.current.playAnswer({ round: 2, choices: [1] });
+  assert.equal(s.emits.length, 1);
+  assert.equal(s.emits[0].event, "play:answer");
+  assert.deepEqual(s.emits[0].payload, { round: 2, choices: [1] });
+  const you = youFor("p1", { round: 3, item: true, gameScore: 1900 });
+  const ack: LivePlayAnswerAck = {
+    ok: true,
+    result: {
+      round: 2,
+      correct: true,
+      fraction: 1,
+      gamePoints: 900,
+      basePoints: 600,
+      speedPoints: 300,
+      correctChoices: [1],
+      acceptedAnswers: [],
+      itemWon: true,
+    },
+    you,
+  };
+  s.ackLast(ack);
+  assert.deepEqual(await p, ack);
+  assert.equal(h.result.current.you, you);
+  h.unmount();
+});
+
+it("playAnswer: a second send for the same round while the first is on its way waits for the same ack", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const first = h.result.current.playAnswer({ round: 2, choices: [1] });
+  const second = h.result.current.playAnswer({ round: 2, choices: [0] });
+  assert.equal(s.emits.length, 1, "sent once");
+  s.ackLast({ ok: false, reason: "round" });
+  assert.deepEqual(await first, { ok: false, reason: "round" });
+  assert.deepEqual(await second, { ok: false, reason: "round" });
+  // Settled: the same round can be sent again (the server decides).
+  void h.result.current.playAnswer({ round: 2, timeout: true });
+  assert.equal(s.emits.length, 2);
+  h.unmount();
+});
+
+it("playAnswer: busy is never re-sent by the hook; a timeout, a drop or no connection is busy", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.deepEqual(await h.result.current.playAnswer({ round: 0, timeout: true }), {
+    ok: false,
+    reason: "busy",
+  });
+  assert.equal(s.emits.length, 0);
+
+  s.serverConnect();
+  const busy = h.result.current.playAnswer({ round: 0, choices: [0] });
+  s.ackLast({ ok: false, reason: "busy" });
+  assert.deepEqual(await busy, { ok: false, reason: "busy" });
+  mock.timers.tick(60_000);
+  assert.equal(s.emits.length, 1, "no automatic re-send");
+
+  const timedOut = h.result.current.playAnswer({ round: 0, choices: [0] });
+  s.emits[1].ack(new Error("operation has timed out"));
+  assert.deepEqual(await timedOut, { ok: false, reason: "busy" });
+
+  const dropped = h.result.current.playAnswer({ round: 0, choices: [0] });
+  s.transportDrop();
+  assert.deepEqual(await dropped, { ok: false, reason: "busy" });
+  s.serverConnect();
+  assert.equal(s.emits.length, 3, "not sent again on reconnect");
+  h.unmount();
+});
+
+it("playAnswer: kicked after a kick", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  s.fire("kicked", {});
+  assert.deepEqual(await h.result.current.playAnswer({ round: 0, choices: [0] }), {
+    ok: false,
+    reason: "kicked",
+  });
+  h.unmount();
+});
+
+it("timeUp: sends play:time and gives the server's ok", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.timeUp();
+  assert.equal(s.emits[0].event, "play:time");
+  assert.deepEqual(s.emits[0].payload, {});
+  s.ackLast({ ok: true });
+  assert.equal(await p, true);
+
+  const notYet = h.result.current.timeUp();
+  s.ackLast({ ok: false });
+  assert.equal(await notYet, false);
+  h.unmount();
+});
+
+it("timeUp: false on a timeout or with no connection", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  assert.equal(await h.result.current.timeUp(), false);
+  assert.equal(s.emits.length, 0);
+  s.serverConnect();
+  const timedOut = h.result.current.timeUp();
+  s.emits[0].ack(new Error("operation has timed out"));
+  assert.equal(await timedOut, false);
+  h.unmount();
+});
+
+it("a you from an ack names this player for item events", async () => {
+  const h = renderHook(() => useLiveQuizPlayer("T1"));
+  const s = sockets[0];
+  s.serverConnect();
+  const p = h.result.current.playNext();
+  s.ackLast({ ok: true, turn: playTurn(0), you: youFor("p1") });
+  await p;
+  const hit = itemEvent("e1", "p2", "p1");
+  s.fire("item", hit);
+  assert.equal(h.result.current.itemEvent, hit);
+  h.unmount();
+});
+
+it("a late ack from the previous ticket's socket does not touch the new ticket's you", async () => {
+  let ticket = "T1";
+  const h = renderHook(() => useLiveQuizPlayer(ticket));
+  sockets[0].serverConnect();
+  const p = h.result.current.playNext();
+  ticket = "T2";
+  rerender?.();
+  sockets[1].serverConnect();
+  // The old socket was closed: its waiting ack fails as busy.
+  assert.deepEqual(await p, { ok: false, reason: "busy" });
+  assert.equal(h.result.current.you, null);
   h.unmount();
 });
