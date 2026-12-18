@@ -674,3 +674,102 @@ test("PrankNote: a meme shows no points line", () => {
   assert.ok(html.includes("Mali"));
   assert.ok(!html.includes("คะแนนของคุณ"));
 });
+
+// ---- C3 extra tests: pranks, meme and repeating-game edges ----
+
+const memeProps = (q: LiveQuestion, extra: Record<string, unknown> = {}) => ({
+  state: state({ question: q }),
+  question: q,
+  now: 0,
+  offset: 0,
+  draft: { picked: [], blanks: [], sending: false, failed: false },
+  ready: false,
+  onTap: noop,
+  onBlanks: noop,
+  onSend: noop,
+  lang: "en" as const,
+  ...extra,
+});
+
+test("PlayQuestion: no memeBy shows the real choice text and no prank line", () => {
+  const q = question();
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q))));
+  assert.ok(html.includes("Choice text 0"));
+  assert.ok(!html.includes("sent you meme answers"));
+  assert.ok(!html.includes("<svg"));
+});
+
+test("PlayQuestion: a FILL_BLANK never draws meme faces even if memeBy leaks in", () => {
+  const q = question({ type: "FILL_BLANK", blankCount: 2, choices: [], buttonsOk: false });
+  const html = renderToStaticMarkup(withQuery(h(PlayQuestion, memeProps(q, { memeBy: "Mali" }))));
+  assert.ok(!html.includes("sent you meme answers"));
+  assert.ok(!html.includes("<svg"));
+});
+
+test("PlayChoices meme: a picture-only choice also loses its picture; MULTIPLE keeps its tick box", () => {
+  const q = question({
+    type: "MULTIPLE",
+    choices: [
+      { text: "", imageUrl: "https://x/p1.png" },
+      { text: "", imageUrl: "https://x/p2.png" },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: q, picked: [0], onTap: noop, locked: false, lettersOnly: false, meme: true, round: 0, lang: "en" }),
+  );
+  assert.ok(!html.includes("p1.png") && !html.includes("p2.png"));
+  assert.equal((html.match(/aria-label="Choice [AB]"/g) ?? []).length, 2);
+  assert.ok(html.includes('aria-pressed="true"'));
+});
+
+test("PlayChoices meme: with the question off phones it is letters only, no faces", () => {
+  const html = renderToStaticMarkup(
+    h(PlayChoices, { question: question(), picked: [], onTap: noop, locked: false, lettersOnly: true, meme: true, round: 1, lang: "en" }),
+  );
+  assert.ok(!html.includes("<svg"));
+  assert.ok(html.includes(">A<"));
+});
+
+test("PlayChoices meme: faces differ between rounds for the same button", () => {
+  const face = (round: number) =>
+    renderToStaticMarkup(
+      h(PlayChoices, { question: question({ choices: choices(2) }), picked: [], onTap: noop, locked: false, lettersOnly: false, meme: true, round, lang: "en" }),
+    );
+  assert.notEqual(face(0), face(1));
+});
+
+const ev = (kind: "steal" | "swap" | "meme", amount: number, before: number, after: number) => ({
+  id: `e-${kind}`,
+  kind,
+  by: { playerId: "p2", name: "Mali", photo: "", before: 0, after: 0 },
+  to: { playerId: "p1", name: "Nida", photo: "", before, after },
+  amount,
+  questionIndex: 2,
+  at: 1,
+});
+
+test("PrankNote: a swap names the prankster and shows a points line", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("swap", 0, 500, 120), onDone: noop, lang: "en" }));
+  assert.ok(html.includes("Mali swapped points with you"));
+  assert.ok(html.includes("Your points"));
+});
+
+test("PrankNote: a steal from a player with nothing never says '0 points'", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 0, 0, 0), onDone: noop, lang: "en" }));
+  assert.ok(!html.includes("stole 0"));
+  assert.ok(html.includes("Mali"));
+});
+
+test("PrankNote: Thai wording for a steal", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 200, 500, 300), onDone: noop, lang: "th" }));
+  assert.ok(html.includes("Mali ขโมย 200 คะแนนจากคุณ"));
+});
+
+test("PlayIntro: a normal game keeps 'Question n of total'; POINTS repeats without total", () => {
+  const once = renderToStaticMarkup(h(PlayIntro, { state: state({ phase: "intro", questionIndex: 3 }), lang: "en" }));
+  assert.ok(once.includes("Question 4 of 12"));
+  const pts = state({ phase: "intro", questionIndex: 30, settings: { ...state().settings, style: "PLAY", end: "POINTS", endPoints: 5000 } });
+  const html = renderToStaticMarkup(h(PlayIntro, { state: pts, lang: "th" }));
+  assert.ok(html.includes("ข้อที่ 31"));
+  assert.ok(!html.includes("จาก 12"));
+});
