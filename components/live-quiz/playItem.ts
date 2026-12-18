@@ -9,6 +9,12 @@ import type {
   LiveTarget,
 } from "../../interfaces/LiveQuiz";
 
+/** Points as the rest of the result screen prints them (the place card's
+ *  `t.points`): with thousands separators, "1,629". */
+export function formatPoints(n: number): string {
+  return n.toLocaleString();
+}
+
 export const ITEM_KINDS: readonly LiveItemKind[] = ["meme", "swap", "steal"];
 
 /** The sheet's send and Close buttons. `.chunky-btn` is only 42px, and the
@@ -59,17 +65,23 @@ export function usedText(event: LiveItemEvent, lang: Language): string {
           : `${name} had nothing to steal`;
       }
       return th
-        ? `คุณขโมย ${event.amount} คะแนนจาก ${name}`
-        : `You stole ${event.amount} points from ${name}`;
+        ? `คุณขโมย ${formatPoints(event.amount)} คะแนนจาก ${name}`
+        : `You stole ${formatPoints(event.amount)} points from ${name}`;
     case "swap":
-      return th
-        ? `คุณสลับคะแนนกับ ${name}: ${event.by.before} → ${event.by.after}`
-        : `You swapped points with ${name}: ${event.by.before} → ${event.by.after}`;
+      // The numbers are on the line below (scoreChange), as for a steal.
+      return th ? `คุณสลับคะแนนกับ ${name}` : `You swapped points with ${name}`;
     case "meme":
       return th
         ? `คุณส่งคำตอบมีมให้ ${name}`
         : `You sent meme answers to ${name}`;
   }
+}
+
+/** The user's own score before → after, for the line under usedText; null
+ *  for a meme, which moves no points. */
+export function scoreChange(event: LiveItemEvent): string | null {
+  if (event.kind === "meme") return null;
+  return `${formatPoints(event.by.before)} → ${formatPoints(event.by.after)}`;
 }
 
 /**

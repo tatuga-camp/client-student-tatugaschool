@@ -3,6 +3,7 @@
 import type { Language } from "../../interfaces";
 import type { LiveItemEvent, LiveState, LiveYou } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
+import { formatPoints } from "./playItem";
 
 /** How many silly faces memeFaces.tsx draws. */
 export const FACE_COUNT = 6;
@@ -37,8 +38,8 @@ export function prankText(event: LiveItemEvent, lang: Language): string {
           : `${name} tried to steal from you, but you had nothing to take`;
       }
       return th
-        ? `${name} ขโมย ${event.amount} คะแนนจากคุณ`
-        : `${name} stole ${event.amount} points from you`;
+        ? `${name} ขโมย ${formatPoints(event.amount)} คะแนนจากคุณ`
+        : `${name} stole ${formatPoints(event.amount)} points from you`;
     case "swap":
       return th
         ? `${name} สลับคะแนนกับคุณ`

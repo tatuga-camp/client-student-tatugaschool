@@ -8,10 +8,14 @@ import {
   shouldCloseSheet,
   refusalText,
   usedText,
+  scoreChange,
+  formatPoints,
   ITEM_KINDS,
   SHEET_BUTTON_CLASS,
 } from "./playItem";
 import type { LiveItemEvent, LiveTarget } from "../../interfaces/LiveQuiz";
+import { LuArrowLeftRight, LuHand, LuSmile } from "react-icons/lu";
+import { ITEM_STYLE } from "./itemStyle";
 
 const target = (over: Partial<LiveTarget> = {}): LiveTarget => ({
   playerId: "p2",
@@ -75,21 +79,37 @@ test("usedText: a steal that found nothing says so", () => {
   assert.match(usedText(event({ amount: 0 }), "en"), /nothing|0/i);
 });
 
-test("usedText: swap shows both numbers, meme names the victim", () => {
-  const swap = usedText(
-    event({
-      kind: "swap",
-      amount: 0,
-      by: { playerId: "p1", name: "Ann", photo: "", before: 100, after: 500 },
-    }),
-    "en",
-  );
-  assert.match(swap, /Mali/);
-  assert.match(swap, /100/);
-  assert.match(swap, /500/);
+test("usedText: swap names the victim once, without the numbers (scoreChange shows them), meme names the victim", () => {
+  const swapEvent = event({
+    kind: "swap",
+    amount: 0,
+    by: { playerId: "p1", name: "Ann", photo: "", before: 1629, after: 2113 },
+  });
+  for (const lang of ["en", "th"] as const) {
+    const swap = usedText(swapEvent, lang);
+    assert.match(swap, /Mali/);
+    assert.ok(!/1,?629|2,?113|→/.test(swap), swap);
+  }
+  assert.equal(usedText(swapEvent, "en"), "You swapped points with Mali");
   const meme = usedText(event({ kind: "meme", amount: 0 }), "en");
   assert.match(meme, /meme/i);
   assert.match(meme, /Mali/);
+});
+
+test("scoreChange: the user's own score before → after with thousands separators, once; none for a meme", () => {
+  const swap = event({
+    kind: "swap",
+    amount: 0,
+    by: { playerId: "p1", name: "Ann", photo: "", before: 1629, after: 2113 },
+  });
+  assert.equal(scoreChange(swap), "1,629 → 2,113");
+  assert.equal(scoreChange(event({ by: { playerId: "p1", name: "Ann", photo: "", before: 1913, after: 2113 } })), "1,913 → 2,113");
+  assert.equal(scoreChange(event({ kind: "meme", amount: 0 })), null);
+});
+
+test("formatPoints matches the place card's number format", () => {
+  assert.equal(formatPoints(1629), (1629).toLocaleString());
+  assert.equal(formatPoints(1629), "1,629");
 });
 
 test("shouldCloseSheet closes when the game moves on or the item is gone", () => {
@@ -143,4 +163,10 @@ test("sheet buttons keep a 44px+ touch target inside the flex column", () => {
   assert.ok(cls.includes("chunky-btn"));
   assert.ok(cls.includes("h-12"), "h-12 = 48px, over the 44px target");
   assert.ok(cls.includes("shrink-0"), "flex must not squeeze the button");
+});
+
+test("item icons are the same Lucide glyphs the teacher's screen uses", () => {
+  assert.equal(ITEM_STYLE.meme.Icon, LuSmile);
+  assert.equal(ITEM_STYLE.swap.Icon, LuArrowLeftRight);
+  assert.equal(ITEM_STYLE.steal.Icon, LuHand);
 });

@@ -19,6 +19,7 @@ import {
   createLatest,
   ITEM_KINDS,
   refusalText,
+  scoreChange,
   SHEET_BUTTON_CLASS,
   sheetHolding,
   shouldCloseSheet,
@@ -141,10 +142,8 @@ export function PlayItemSheet({
               })()}
             </span>
             <p className="break-words text-base font-bold">{usedText(done, lang)}</p>
-            {done.kind !== "meme" && (
-              <p className="text-sm tabular-nums text-icon-color/70">
-                {done.by.before} → {done.by.after}
-              </p>
+            {scoreChange(done) && (
+              <p className="text-sm tabular-nums text-icon-color/70">{scoreChange(done)}</p>
             )}
             <button type="button" onClick={onClose} className={SHEET_BUTTON_CLASS}>
               {t.itemClose(lang)}

@@ -760,6 +760,12 @@ test("PrankNote: a steal from a player with nothing never says '0 points'", () =
   assert.ok(html.includes("Mali"));
 });
 
+test("PrankNote: the score has thousands separators, like the place card", () => {
+  const html = renderToStaticMarkup(h(PrankNote, { event: ev("swap", 0, 1629, 2113), onDone: noop, lang: "en" }));
+  assert.ok(html.includes("1,629"), html);
+  assert.ok(!html.includes(">1629<"));
+});
+
 test("PrankNote: Thai wording for a steal", () => {
   const html = renderToStaticMarkup(h(PrankNote, { event: ev("steal", 200, 500, 300), onDone: noop, lang: "th" }));
   assert.ok(html.includes("Mali ขโมย 200 คะแนนจากคุณ"));

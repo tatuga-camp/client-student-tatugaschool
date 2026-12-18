@@ -4,6 +4,7 @@ import type { LiveItemEvent } from "../../interfaces/LiveQuiz";
 import { quizLiveLanguage as t } from "../../data/languages";
 import { ITEM_STYLE } from "./itemStyle";
 import { LiveAvatar } from "./LiveAvatar";
+import { formatPoints } from "./playItem";
 import { countedScore, notePoints, prankText } from "./playPrank";
 
 const COUNT_MS = 900;
@@ -90,7 +91,7 @@ export function PrankNote({
           {points && (
             <p className="text-xs font-semibold text-icon-color/70">
               {t.prankedScore(lang)}:{" "}
-              <b className="tabular-nums text-icon-color">{shown}</b>
+              <b className="tabular-nums text-icon-color">{formatPoints(shown)}</b>
             </p>
           )}
         </div>
